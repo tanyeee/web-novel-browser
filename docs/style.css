@@ -12,7 +12,7 @@
 
 body {
   margin: 0;
-  font-family: var(--font, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif);
+  font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif;
   background: var(--bg);
   color: var(--text);
   transition: background .2s, color .2s;
@@ -74,7 +74,8 @@ nav button.active, .btn.primary {
   border-color: rgba(180, 60, 60, .35);
 }
 
-/* Gear button placed right next to 目次 inside header (hides with header on scroll) */
+/* Icon buttons placed right next to 目次 inside header (hide with header on scroll) */
+.icon-btn,
 .settings-toggle {
   width: 34px;
   height: 34px;
@@ -82,6 +83,7 @@ nav button.active, .btn.primary {
   border-radius: 50%;
   justify-content: center;
 }
+.icon-btn svg,
 .settings-toggle svg {
   width: 18px;
   height: 18px;
@@ -90,6 +92,13 @@ nav button.active, .btn.primary {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.icon-btn.spinning svg {
+  animation: spin .8s linear infinite;
 }
 
 main {
@@ -193,6 +202,13 @@ h3.section-title {
   transition: border-color .15s;
 }
 .book-card:hover, .book-card.current { border-color: var(--accent); }
+.book-card-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
 .book-card-head {
   display: flex;
   justify-content: space-between;
@@ -204,6 +220,17 @@ h3.section-title {
   font-size: 17px;
   line-height: 1.45;
   cursor: pointer;
+}
+.update-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(201, 106, 43, .16);
+  color: var(--accent);
+  border: 1px solid rgba(201, 106, 43, .45);
+  white-space: nowrap;
 }
 .book-card .sub {
   font-size: 13px;
@@ -295,7 +322,13 @@ h3.section-title {
   white-space: nowrap;
 }
 
-/* Article reading view — tightened natural paragraph spacing & adjustable line-height */
+/* Article reading view — only reading body uses user-selected font */
+article,
+article h2,
+article p,
+.ep-note {
+  font-family: var(--font, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif);
+}
 article p {
   line-height: var(--lh, 1.8);
   margin: 0 0 .35em;
@@ -344,29 +377,39 @@ article ruby rt { font-size: .55em; }
 }
 .pager a:hover { border-color: var(--accent); }
 
-/* Settings popover positioned neatly below header */
+/* Full-width settings drawer below header */
 .controls {
   position: fixed;
-  top: calc(60px + env(safe-area-inset-top, 0px));
-  left: 14px;
-  right: auto;
+  top: calc(54px + env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  width: 100%;
   z-index: 30;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, .18);
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: calc(100dvh - 80px - env(safe-area-inset-top, 0px));
-  width: min(370px, calc(100vw - 28px));
-  overflow: auto;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0 0 16px 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .2);
+  padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 58px - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
 }
 .controls[hidden] { display: none; }
+.controls-inner {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .controls-head {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.controls-head-actions {
+  display: flex;
   align-items: center;
   gap: 8px;
 }
@@ -376,16 +419,49 @@ article ruby rt { font-size: .55em; }
   align-items: center;
   flex-wrap: wrap;
 }
-.controls-divider {
-  height: 1px;
-  background: var(--border);
-  margin: 4px 0;
-}
 .controls-section-title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--muted);
   letter-spacing: .04em;
+}
+.controls-details {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 10px 12px;
+}
+.controls-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.controls-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.controls-slider-group,
+.controls-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.controls-slider-head,
+.controls-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.controls input[type=range] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
 }
 .controls label {
   font-size: 13px;
@@ -398,14 +474,15 @@ article ruby rt { font-size: .55em; }
 .controls label.stack {
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: 6px;
+  width: 100%;
 }
-.controls input[type=range] { width: 115px; }
 .controls select,
 .controls input[type=url],
 .controls input[type=password],
 .controls input[type=text] {
-  padding: 8px 10px;
+  width: 100%;
+  padding: 9px 11px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--bg);
@@ -421,21 +498,45 @@ article ruby rt { font-size: .55em; }
 .proxy-status.ok { color: #2e7d32; }
 .proxy-status.err { color: #c62828; }
 
-.swatches {
+.swatch-rows {
   display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.swatches {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+}
+.swatches-4 {
+  grid-template-columns: repeat(4, 34px);
+}
+.swatches-6 {
+  grid-template-columns: repeat(6, 1fr);
+  justify-items: center;
 }
 .swatch {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 2px solid rgba(0, 0, 0, .18);
   cursor: pointer;
   padding: 0;
 }
+.swatch.active {
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
+}
 body.dark .swatch {
   border-color: rgba(255, 255, 255, .28);
+}
+.orientation-btn {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  justify-content: center;
+  border-radius: 12px;
 }
 
 /* Vertical writing mode (applied only in reading view) */

@@ -50,6 +50,8 @@ const state = {
     message: ''
   },
 
+  checkingUpdates: false,
+  updateSummary: '',
   loading: false,
   error: ''
 };
@@ -110,7 +112,19 @@ function updateBookmarkMeta(workMeta) {
   if (!item) return;
   if (workMeta.title) item.title = workMeta.title;
   if (workMeta.author) item.author = workMeta.author;
-  if (workMeta.totalEpisodes) item.totalEpisodes = workMeta.totalEpisodes;
+  if (typeof workMeta.totalEpisodes === 'number' && workMeta.totalEpisodes > 0) {
+    item.totalEpisodes = workMeta.totalEpisodes;
+  }
+  if (workMeta.clearUpdate) {
+    item.hasUpdate = false;
+    item.newEpisodeCount = 0;
+  }
+  if (typeof workMeta.hasUpdate === 'boolean') {
+    item.hasUpdate = workMeta.hasUpdate;
+  }
+  if (typeof workMeta.newEpisodeCount === 'number') {
+    item.newEpisodeCount = workMeta.newEpisodeCount;
+  }
   saveBookmarks(list);
 }
 
@@ -182,16 +196,17 @@ function applyTheme() {
   document.body.style.setProperty('--bg', state.bg);
   document.body.style.setProperty('--text', state.text);
   const lum = luminance(state.bg);
-  document.body.classList.toggle('dark', lum < 0.35);
+  const isDark = lum < 0.38;
+  document.body.classList.toggle('dark', isDark);
 
   const themeMeta = document.getElementById('themeColorMeta');
   if (themeMeta) themeMeta.setAttribute('content', state.bg);
 
-  if (lum < 0.35) {
+  if (isDark) {
     document.body.style.setProperty('--panel', '#26262b');
     document.body.style.setProperty('--border', '#3a3a40');
     document.body.style.setProperty('--muted', '#9a9aa0');
-    if (['#2b2b2b', '#1a1a1a'].includes(state.text.toLowerCase())) {
+    if (['#2b2b2b', '#1a1a1a', '#4f463c'].includes(state.text.toLowerCase())) {
       document.body.style.setProperty('--text', '#f0e8dc');
     }
   } else {
@@ -216,6 +231,12 @@ function applyTheme() {
     const matched = Array.from(fontSelect.options).some(o => o.value === state.fontFamily);
     fontSelect.value = matched ? state.fontFamily : fontSelect.options[0].value;
   }
+  document.querySelectorAll('[data-bg]').forEach(b => {
+    b.classList.toggle('active', b.dataset.bg.toLowerCase() === state.bg.toLowerCase());
+  });
+  document.querySelectorAll('[data-text]').forEach(b => {
+    b.classList.toggle('active', b.dataset.text.toLowerCase() === state.text.toLowerCase());
+  });
   document.getElementById('orientationBtn').textContent = state.vertical ? '↔ 横書きにする' : '↕ 縦書きにする';
 
   document.getElementById('navReadBtn').disabled = !state.currentEpisode;
@@ -406,8 +427,82 @@ function cancelBatchDownload() {
 async function clearCurrentWorkCache() {
   const work = state.currentWork;
   if (!work || !window.OfflineDB) return;
+  if (!window.confirm('この作品のオフライン保存データを削除しますか？')) return;
   await window.OfflineDB.deleteWorkCache(work.workId);
   state.download.message = 'この作品のオフライン保存データを削除しました。';
+  await refreshCacheStats();
+  render();
+}
+
+async function checkAllBookmarksForUpdates() {
+  if (state.checkingUpdates) return;
+  if (!navigator.onLine) {
+    state.error = 'オフライン中は更新確認できません。';
+    render();
+    return;
+  }
+  const bookmarks = getBookmarks();
+  if (!bookmarks.length) {
+    state.updateSummary = 'ブックマークなし';
+    render();
+    return;
+  }
+
+  state.checkingUpdates = true;
+  state.error = '';
+  state.updateSummary = `更新確認中 0/${bookmarks.length}`;
+  const refreshBtn = document.getElementById('refreshHeaderBtn');
+  if (refreshBtn) refreshBtn.classList.add('spinning');
+  render();
+
+  let updatedWorks = 0;
+  let failedWorks = 0;
+  for (let i = 0; i < bookmarks.length; i++) {
+    const item = bookmarks[i];
+    state.updateSummary = `更新確認中 ${i + 1}/${bookmarks.length}`;
+    document.getElementById('progressText').textContent = state.updateSummary;
+    try {
+      const data = await proxyFetch(item.workUrl, { refresh: true });
+      if (data && data.type === 'work' && Array.isArray(data.episodes)) {
+        if (window.OfflineDB) {
+          await window.OfflineDB.saveWork(data);
+        }
+        const prevTotal = item.totalEpisodes || 0;
+        const newTotal = data.episodes.length;
+        if (prevTotal > 0 && newTotal > prevTotal) {
+          updatedWorks++;
+          updateBookmarkMeta({
+            workId: item.workId,
+            title: data.title,
+            author: data.author,
+            totalEpisodes: newTotal,
+            hasUpdate: true,
+            newEpisodeCount: (item.newEpisodeCount || 0) + (newTotal - prevTotal)
+          });
+        } else {
+          updateBookmarkMeta({
+            workId: item.workId,
+            title: data.title,
+            author: data.author,
+            totalEpisodes: newTotal
+          });
+        }
+      }
+    } catch {
+      failedWorks++;
+    }
+    if (i < bookmarks.length - 1) await sleep(400);
+  }
+
+  state.checkingUpdates = false;
+  if (refreshBtn) refreshBtn.classList.remove('spinning');
+  if (updatedWorks > 0) {
+    state.updateSummary = `更新あり ${updatedWorks}件`;
+  } else if (failedWorks > 0) {
+    state.updateSummary = `確認完了（${failedWorks}件失敗）`;
+  } else {
+    state.updateSummary = 'すべて最新です';
+  }
   await refreshCacheStats();
   render();
 }
@@ -431,7 +526,8 @@ async function applyWorkData(data) {
     workId: data.workId,
     title: data.title,
     author: data.author,
-    totalEpisodes: data.episodes.length
+    totalEpisodes: data.episodes.length,
+    clearUpdate: true
   });
   await refreshCacheStats();
   window.scrollTo(0, 0);
@@ -625,27 +721,24 @@ function renderCardList(items, { showRemove = false } = {}) {
     const total = item.totalEpisodes || 0;
     const pct = (epNum && total) ? Math.min(100, Math.round(epNum / total * 100)) : 0;
     const cachedCount = state.cachedCounts.get(item.workId) || 0;
-    const subRight = shiori?.episodeTitle
-      ? `しおり：${esc(shiori.episodeTitle)}`
-      : (total ? `全${total}話` : '未読');
+    const epSummary = total ? (epNum ? `${epNum} / ${total}話` : `全${total}話`) : '';
 
     return `<div class="book-card" data-work-id="${esc(item.workId)}">
-      <div class="book-card-head">
-        <h3 data-open-url="${esc(shiori?.episodeUrl || item.workUrl)}" data-work-id-hint="${esc(item.workId)}" data-restore="1">${esc(item.title)}</h3>
-        <div class="controls-row">
-          ${cachedCount > 0 ? `<span class="cached-tag">📥 ${cachedCount}${total ? '/' + total : ''}話保存</span>` : ''}
-          <span class="site-badge">${esc(SITE_LABELS[item.site] || item.site || '')}</span>
-        </div>
+      <div class="book-card-tags">
+        <span class="site-badge">${esc(SITE_LABELS[item.site] || item.site || '')}</span>
+        ${cachedCount > 0 ? `<span class="cached-tag">📥 ${cachedCount}${total ? '/' + total : ''}話保存</span>` : ''}
+        ${item.hasUpdate ? `<span class="update-tag">更新あり${item.newEpisodeCount > 0 ? ' +' + item.newEpisodeCount : ''}</span>` : ''}
       </div>
-      <div class="sub">
+      <h3 data-open-url="${esc(shiori?.episodeUrl || item.workUrl)}" data-work-id-hint="${esc(item.workId)}" data-restore="1">${esc(item.title)}</h3>
+      ${(item.author || epSummary) ? `<div class="sub">
         <span>${item.author ? '著：' + esc(item.author) : ''}</span>
-        <span>${subRight}</span>
-      </div>
+        <span>${esc(epSummary)}</span>
+      </div>` : ''}
       ${pct > 0 ? `<div class="mini-bar"><i style="width:${pct}%"></i></div>` : ''}
       <div class="card-actions">
         ${shiori?.episodeUrl ? `<button class="btn primary small" type="button" data-open-url="${esc(shiori.episodeUrl)}" data-work-id-hint="${esc(item.workId)}" data-restore="1">続きから読む</button>` : ''}
         <button class="btn small" type="button" data-open-url="${esc(item.workUrl)}" data-work-id-hint="${esc(item.workId)}">目次を開く</button>
-        ${showRemove ? `<button class="btn danger small" type="button" data-remove-bm="${esc(item.workId)}">削除</button>` : ''}
+        ${showRemove ? `<button class="btn danger small" type="button" data-remove-bm="${esc(item.workId)}" data-remove-title="${esc(item.title)}">削除</button>` : ''}
       </div>
     </div>`;
   }).join('')}</div>`;
@@ -656,12 +749,12 @@ function renderHome(main) {
   const bookmarks = getBookmarks();
   const history = getHistory().filter(h => !bookmarks.some(b => b.workId === h.workId));
   document.getElementById('progressText').textContent = state.online
-    ? (bookmarks.length ? `ブックマーク ${bookmarks.length}件` : 'Phase 1')
+    ? (state.updateSummary || (bookmarks.length ? `ブックマーク ${bookmarks.length}件` : ''))
     : '✈ オフライン';
 
   const setupBanner = !state.proxyUrl
     ? `<div class="banner">
-        <span><strong>初回設定：</strong>Cloudflare Worker（または自宅 Mac プロキシ）の URL を設定すると、カクヨム・なろう・ノクターンを直接読めます。</span>
+        <span><strong>初回設定：</strong>プロキシ URL を設定すると、カクヨム・なろう・ノクターンを直接読めます。</span>
         <button class="btn primary small" type="button" id="openSettingsFromBanner">接続設定を開く</button>
       </div>`
     : '';
@@ -688,6 +781,8 @@ function renderHome(main) {
     openBtn.onclick = ev => {
       ev.stopPropagation();
       document.getElementById('controls').hidden = false;
+      const proxyDetails = document.getElementById('proxyDetails');
+      if (proxyDetails) proxyDetails.open = true;
       document.getElementById('proxyUrlInput').focus();
     };
   }
@@ -710,6 +805,8 @@ function bindCardEvents(container) {
   });
   container.querySelectorAll('[data-remove-bm]').forEach(el => {
     el.onclick = () => {
+      const title = el.dataset.removeTitle || 'この作品';
+      if (!window.confirm(`「${title}」をブックマークから削除しますか？`)) return;
       const list = getBookmarks().filter(b => b.workId !== el.dataset.removeBm);
       saveBookmarks(list);
       render();
@@ -1009,6 +1106,7 @@ document.getElementById('orientationBtn').onclick = () => {
   applyTheme();
 };
 document.getElementById('resetBtn').onclick = () => {
+  if (!window.confirm('表示設定を初期状態に戻しますか？')) return;
   [STORAGE.fontSize, STORAGE.lineHeight, STORAGE.fontFamily, STORAGE.bg, STORAGE.text, STORAGE.vertical].forEach(k => localStorage.removeItem(k));
   state.fontSize = 18;
   state.lineHeight = 1.8;
@@ -1022,10 +1120,23 @@ document.getElementById('resetBtn').onclick = () => {
 const settingsToggle = document.getElementById('settingsToggle');
 const controlsPanel = document.getElementById('controls');
 const closeControlsBtn = document.getElementById('closeControlsBtn');
+const refreshHeaderBtn = document.getElementById('refreshHeaderBtn');
 settingsToggle.addEventListener('click', e => {
   e.stopPropagation();
   controlsPanel.hidden = !controlsPanel.hidden;
 });
+if (refreshHeaderBtn) {
+  refreshHeaderBtn.addEventListener('click', async e => {
+    e.stopPropagation();
+    if (state.mode === 'toc' && state.currentWork) {
+      await openUrl(state.currentWork.workUrl, { refresh: true, workIdHint: state.currentWork.workId });
+    } else if (state.mode === 'read' && state.currentEpisode) {
+      await openUrl(state.currentEpisode.episodeUrl, { refresh: true });
+    } else {
+      await checkAllBookmarksForUpdates();
+    }
+  });
+}
 if (closeControlsBtn) {
   closeControlsBtn.addEventListener('click', () => {
     controlsPanel.hidden = true;

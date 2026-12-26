@@ -19,10 +19,16 @@
     <button data-mode="home" class="active">ホーム</button>
     <button data-mode="read" id="navReadBtn" disabled>1話ずつ</button>
     <button data-mode="toc" id="navTocBtn" disabled>目次</button>
-    <button class="settings-toggle" id="settingsToggle" type="button" aria-label="表示・接続設定" title="設定">
+    <button class="icon-btn settings-toggle" id="settingsToggle" type="button" aria-label="表示・接続設定" title="設定">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="3"/>
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
+    <button class="icon-btn" id="refreshHeaderBtn" type="button" aria-label="更新を確認" title="更新">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+        <polyline points="21 3 21 9 15 9"/>
       </svg>
     </button>
   </nav>
@@ -32,24 +38,48 @@
 <main id="main"></main>
 
 <div class="controls" id="controls" aria-label="表示・接続設定" hidden>
-  <div class="controls-head">
-    <div class="controls-section-title">表示設定</div>
-    <button class="btn small" id="closeControlsBtn" type="button" aria-label="設定を閉じる">× 閉じる</button>
-  </div>
-  <div class="controls-row">
-    <label>文字サイズ
+  <div class="controls-inner">
+    <div class="controls-head">
+      <div class="controls-section-title">設定</div>
+      <div class="controls-head-actions">
+        <button class="btn small" id="resetBtn" type="button">リセット</button>
+        <button class="btn small" id="closeControlsBtn" type="button" aria-label="設定を閉じる">× 閉じる</button>
+      </div>
+    </div>
+
+    <details class="controls-details" id="proxyDetails">
+      <summary>プロキシ接続設定</summary>
+      <div class="controls-details-body">
+        <label class="stack">プロキシ URL（Tailscale Serve / Worker URL）
+          <input type="url" id="proxyUrlInput" placeholder="プロキシの HTTPS URL を入力" autocomplete="off">
+        </label>
+        <label class="stack">認証トークン（X-Proxy-Token）
+          <input type="password" id="proxyTokenInput" placeholder="認証トークンを入力" autocomplete="off">
+        </label>
+        <div class="controls-row">
+          <button class="btn primary small" id="saveProxyBtn" type="button">保存して接続テスト</button>
+        </div>
+        <div class="proxy-status" id="proxyStatus"></div>
+      </div>
+    </details>
+
+    <div class="controls-slider-group">
+      <div class="controls-slider-head">
+        <span>文字サイズ</span>
+        <span id="fontSizeLabel">18px</span>
+      </div>
       <input type="range" id="fontSize" min="14" max="26" step="1" value="18">
-      <span id="fontSizeLabel">18px</span>
-    </label>
-  </div>
-  <div class="controls-row">
-    <label>行間
+    </div>
+
+    <div class="controls-slider-group">
+      <div class="controls-slider-head">
+        <span>行間</span>
+        <span id="lineHeightLabel">1.8</span>
+      </div>
       <input type="range" id="lineHeight" min="1.4" max="2.4" step="0.1" value="1.8">
-      <span id="lineHeightLabel">1.8</span>
-    </label>
-  </div>
-  <div class="controls-row">
-    <label>フォント
+    </div>
+
+    <label class="stack">本文フォント
       <select id="fontFamily">
         <option value="'Hiragino Kaku Gothic ProN','Hiragino Sans',sans-serif">ヒラギノ角ゴシック</option>
         <option value="'Hiragino Mincho ProN','Hiragino Serif',serif">ヒラギノ明朝</option>
@@ -59,48 +89,41 @@
         <option value="monospace">等幅</option>
       </select>
     </label>
-  </div>
-  <div class="controls-row">
-    <label>文字色
-      <span class="swatches">
-        <button class="swatch" data-text="#2b2b2b" style="background:#2b2b2b" aria-label="黒"></button>
-        <button class="swatch" data-text="#1a1a1a" style="background:#1a1a1a" aria-label="濃い黒"></button>
-        <button class="swatch" data-text="#4f463c" style="background:#4f463c" aria-label="茶"></button>
-        <button class="swatch" data-text="#e8e0d0" style="background:#e8e0d0" aria-label="明るい"></button>
-      </span>
-    </label>
-  </div>
-  <div class="controls-row">
-    <label>背景色
-      <span class="swatches">
-        <button class="swatch" data-bg="#ffffff" style="background:#ffffff" aria-label="白" title="白"></button>
-        <button class="swatch" data-bg="#fcf8ef" style="background:#fcf8ef" aria-label="淡いクリーム" title="淡いクリーム"></button>
-        <button class="swatch" data-bg="#f7ecd8" style="background:#f7ecd8" aria-label="クリーム" title="クリーム"></button>
-        <button class="swatch" data-bg="#efe0c4" style="background:#efe0c4" aria-label="濃いクリーム" title="濃いクリーム"></button>
-        <button class="swatch" data-bg="#efefef" style="background:#efefef" aria-label="ライトグレー" title="ライトグレー"></button>
-        <button class="swatch" data-bg="#d8d8dc" style="background:#d8d8dc" aria-label="ミディアムグレー" title="ミディアムグレー"></button>
-        <button class="swatch" data-bg="#2c2c30" style="background:#2c2c30" aria-label="ダークグレー" title="ダークグレー"></button>
-        <button class="swatch" data-bg="#18181b" style="background:#18181b" aria-label="ダーク" title="ダーク"></button>
-      </span>
-    </label>
-  </div>
-  <div class="controls-row">
-    <button class="btn small" id="orientationBtn" type="button">↕ 縦書きにする</button>
-    <button class="btn small" id="resetBtn" type="button">表示設定をリセット</button>
-  </div>
 
-  <div class="controls-divider"></div>
-  <div class="controls-section-title">プロキシ接続設定（Cloudflare Workers / 自宅 Mac 共通）</div>
-  <label class="stack">プロキシ URL（Worker URL または Tailscale Serve URL）
-    <input type="url" id="proxyUrlInput" placeholder="プロキシの HTTPS URL を入力" autocomplete="off">
-  </label>
-  <label class="stack">認証トークン（X-Proxy-Token）
-    <input type="password" id="proxyTokenInput" placeholder="認証トークンを入力" autocomplete="off">
-  </label>
-  <div class="controls-row">
-    <button class="btn primary small" id="saveProxyBtn" type="button">保存して接続テスト</button>
+    <div class="controls-field">
+      <div class="controls-label">文字色</div>
+      <div class="swatches swatches-4">
+        <button class="swatch" data-text="#2b2b2b" style="background:#2b2b2b" aria-label="黒" title="黒"></button>
+        <button class="swatch" data-text="#1a1a1a" style="background:#1a1a1a" aria-label="濃い黒" title="濃い黒"></button>
+        <button class="swatch" data-text="#4f463c" style="background:#4f463c" aria-label="茶" title="茶"></button>
+        <button class="swatch" data-text="#e8e0d0" style="background:#e8e0d0" aria-label="明るい" title="明るい"></button>
+      </div>
+    </div>
+
+    <div class="controls-field">
+      <div class="controls-label">背景色</div>
+      <div class="swatch-rows">
+        <div class="swatches swatches-6" aria-label="白・クリーム系背景色">
+          <button class="swatch" data-bg="#ffffff" style="background:#ffffff" aria-label="白" title="白"></button>
+          <button class="swatch" data-bg="#f7f7f7" style="background:#f7f7f7" aria-label="オフホワイト" title="オフホワイト"></button>
+          <button class="swatch" data-bg="#fcf8ef" style="background:#fcf8ef" aria-label="淡いクリーム" title="淡いクリーム"></button>
+          <button class="swatch" data-bg="#f7ecd8" style="background:#f7ecd8" aria-label="クリーム" title="クリーム"></button>
+          <button class="swatch" data-bg="#efe0c4" style="background:#efe0c4" aria-label="濃いクリーム" title="濃いクリーム"></button>
+          <button class="swatch" data-bg="#e5e5ea" style="background:#e5e5ea" aria-label="ライトグレー" title="ライトグレー"></button>
+        </div>
+        <div class="swatches swatches-6" aria-label="黒・グレースケール系背景色">
+          <button class="swatch" data-bg="#52525b" style="background:#52525b" aria-label="グレー1" title="グレー1"></button>
+          <button class="swatch" data-bg="#3f3f46" style="background:#3f3f46" aria-label="グレー2" title="グレー2"></button>
+          <button class="swatch" data-bg="#2e2e33" style="background:#2e2e33" aria-label="ダークグレー1" title="ダークグレー1"></button>
+          <button class="swatch" data-bg="#222226" style="background:#222226" aria-label="ダークグレー2" title="ダークグレー2"></button>
+          <button class="swatch" data-bg="#161618" style="background:#161618" aria-label="ディープブラック" title="ディープブラック"></button>
+          <button class="swatch" data-bg="#000000" style="background:#000000" aria-label="ピュアブラック" title="ピュアブラック"></button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn orientation-btn" id="orientationBtn" type="button">↕ 縦書きにする</button>
   </div>
-  <div class="proxy-status" id="proxyStatus"></div>
 </div>
 
 <script src="./offline-db.js"></script>
