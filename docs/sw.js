@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wnb-shell-v3';
+const CACHE_NAME = 'wnb-shell-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,9 @@ const SHELL_ASSETS = [
   './offline-db.js',
   './app.js',
   './manifest.webmanifest',
-  './icon.svg'
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', event => {
