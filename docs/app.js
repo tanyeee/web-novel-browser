@@ -244,6 +244,34 @@ function applyTheme() {
   document.querySelectorAll('#modeNav button[data-mode]').forEach(b => {
     b.classList.toggle('active', b.dataset.mode === state.mode);
   });
+  updateVerticalGrid();
+}
+
+function updateVerticalGrid() {
+  const linePx = Math.max(18, Math.round(state.fontSize * state.lineHeight));
+  const vw = window.innerWidth || document.documentElement.clientWidth || 390;
+  const minSideMargin = vw <= 480 ? 12 : 20;
+  const linesPerPage = Math.max(4, Math.floor((vw - minSideMargin * 2) / linePx));
+  const pageW = linesPerPage * linePx;
+
+  document.body.style.setProperty('--v-line-px', linePx + 'px');
+  document.body.style.setProperty('--v-page-w', pageW + 'px');
+
+  if (!(state.vertical && state.mode === 'read')) return;
+
+  const mainEl = document.getElementById('main');
+  if (!mainEl) return;
+
+  ['.ep-top-meta', '.pager'].forEach(sel => {
+    const el = mainEl.querySelector(sel);
+    if (!el) return;
+    el.style.width = 'auto';
+    const naturalW = Math.ceil(el.getBoundingClientRect().width);
+    if (naturalW > 0) {
+      const snappedW = Math.max(linePx, Math.ceil((naturalW + 2) / linePx) * linePx);
+      el.style.width = snappedW + 'px';
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -981,21 +1009,23 @@ function renderRead(main) {
     : '';
 
   main.innerHTML = `
-    ${renderOfflineBanner()}
-    ${state.error ? `<div class="error-box">${esc(state.error)}</div>` : ''}
-    ${state.loading ? '<p class="loading">読み込み中…</p>' : ''}
-    <p class="meta">
-      <a href="#" id="workLink">${esc(ep.workTitle)}</a>
-      ${ep.author ? `<br>著：${esc(ep.author)}` : ''}
-      ${ep.chapterTitle ? `<br>${esc(ep.chapterTitle)}` : ''}
-      <br><a href="${esc(safeHttpUrl(ep.episodeUrl))}" target="_blank" rel="noopener noreferrer">元ページ ↗</a>
-    </p>
-    <div class="work-actions">
-      <button class="btn small" type="button" id="readTocBtn">📚 目次</button>
-      <button class="btn small" type="button" id="readBookmarkBtn">${bookmarked ? '★ ブックマーク済み' : '☆ ブックマーク'}</button>
-      <button class="btn small" type="button" id="reloadEpBtn" ${!state.online ? 'disabled' : ''}>↻ 再取得</button>
+    <div class="ep-top-meta">
+      ${renderOfflineBanner()}
+      ${state.error ? `<div class="error-box">${esc(state.error)}</div>` : ''}
+      ${state.loading ? '<p class="loading">読み込み中…</p>' : ''}
+      <p class="meta">
+        <a href="#" id="workLink">${esc(ep.workTitle)}</a>
+        ${ep.author ? `<br>著：${esc(ep.author)}` : ''}
+        ${ep.chapterTitle ? `<br>${esc(ep.chapterTitle)}` : ''}
+        <br><a href="${esc(safeHttpUrl(ep.episodeUrl))}" target="_blank" rel="noopener noreferrer">元ページ ↗</a>
+      </p>
+      <div class="work-actions">
+        <button class="btn small" type="button" id="readTocBtn">📚 目次</button>
+        <button class="btn small" type="button" id="readBookmarkBtn">${bookmarked ? '★ ブックマーク済み' : '☆ ブックマーク'}</button>
+        <button class="btn small" type="button" id="reloadEpBtn" ${!state.online ? 'disabled' : ''}>↻ 再取得</button>
+      </div>
+      ${progressPct > 0 ? `<div class="progress"><i style="width:${progressPct}%"></i></div>` : ''}
     </div>
-    ${progressPct > 0 ? `<div class="progress"><i style="width:${progressPct}%"></i></div>` : ''}
     <article>
       <h2>${esc(ep.episodeTitle)}</h2>
       ${prefaceHtml}
@@ -1042,6 +1072,8 @@ function renderRead(main) {
   if (prevBtn) prevBtn.onclick = ev => { ev.preventDefault(); openUrl(ep.prevUrl); };
   const nextBtn = document.getElementById('nextEpBtn');
   if (nextBtn) nextBtn.onclick = ev => { ev.preventDefault(); openUrl(ep.nextUrl); };
+
+  updateVerticalGrid();
 }
 
 function render() {
@@ -1199,12 +1231,27 @@ window.addEventListener('scroll', () => {
 function turnVerticalPage(direction) {
   const mainEl = document.getElementById('main');
   if (!mainEl) return;
-  const step = Math.max(120, Math.round(mainEl.clientWidth * 0.9));
-  mainEl.scrollBy({
-    left: direction === 'next' ? -step : step,
+  const pageW = mainEl.clientWidth;
+  if (!pageW) return;
+  const maxOffset = Math.max(0, mainEl.scrollWidth - pageW);
+  const curOffset = Math.abs(mainEl.scrollLeft);
+  const curPage = Math.round(curOffset / pageW);
+  const maxPage = Math.ceil(maxOffset / pageW);
+  const nextPage = direction === 'next'
+    ? Math.min(maxPage, curPage + 1)
+    : Math.max(0, curPage - 1);
+  const targetOffset = Math.min(maxOffset, nextPage * pageW);
+  mainEl.scrollTo({
+    left: -targetOffset,
     behavior: 'smooth'
   });
 }
+
+window.addEventListener('resize', () => {
+  if (state.vertical && state.mode === 'read') {
+    updateVerticalGrid();
+  }
+});
 
 let tapStart = null;
 const mainContainer = document.getElementById('main');
@@ -1264,7 +1311,11 @@ window.addEventListener('keydown', e => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   });
 }
 

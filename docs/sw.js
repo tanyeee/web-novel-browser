@@ -1,10 +1,10 @@
-const CACHE_NAME = 'wnb-shell-v11';
+const CACHE_NAME = 'wnb-shell-v12';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css?v=11',
-  './offline-db.js?v=11',
-  './app.js?v=11',
+  './style.css?v=12',
+  './offline-db.js?v=12',
+  './app.js?v=12',
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './icon-192.png',
@@ -13,7 +13,9 @@ const SHELL_ASSETS = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(SHELL_ASSETS.map(u => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -32,10 +34,12 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then(res => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(req, clone));
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(req, clone));
+        }
         return res;
       })
       .catch(() => caches.match(req).then(cached => cached || caches.match('./index.html')))
