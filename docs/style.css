@@ -359,11 +359,17 @@ article ruby rt { font-size: .55em; }
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: calc(100vh - 90px - env(safe-area-inset-top, 0px));
+  max-height: calc(100dvh - 80px - env(safe-area-inset-top, 0px));
   width: min(370px, calc(100vw - 28px));
   overflow: auto;
 }
 .controls[hidden] { display: none; }
+.controls-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
 .controls-row {
   display: flex;
   gap: 8px;
@@ -399,12 +405,12 @@ article ruby rt { font-size: .55em; }
 .controls input[type=url],
 .controls input[type=password],
 .controls input[type=text] {
-  padding: 7px 9px;
+  padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
-  font-size: 13px;
+  font-size: 16px;
   font-family: inherit;
 }
 .proxy-status {

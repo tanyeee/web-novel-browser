@@ -681,7 +681,8 @@ function renderHome(main) {
 
   const openBtn = document.getElementById('openSettingsFromBanner');
   if (openBtn) {
-    openBtn.onclick = () => {
+    openBtn.onclick = ev => {
+      ev.stopPropagation();
       document.getElementById('controls').hidden = false;
       document.getElementById('proxyUrlInput').focus();
     };
@@ -1016,15 +1017,20 @@ document.getElementById('resetBtn').onclick = () => {
 
 const settingsToggle = document.getElementById('settingsToggle');
 const controlsPanel = document.getElementById('controls');
+const closeControlsBtn = document.getElementById('closeControlsBtn');
 settingsToggle.addEventListener('click', e => {
   e.stopPropagation();
   controlsPanel.hidden = !controlsPanel.hidden;
 });
-controlsPanel.addEventListener('click', e => {
-  e.stopPropagation();
-});
-document.addEventListener('click', () => {
-  if (!controlsPanel.hidden) controlsPanel.hidden = true;
+if (closeControlsBtn) {
+  closeControlsBtn.addEventListener('click', () => {
+    controlsPanel.hidden = true;
+  });
+}
+document.addEventListener('click', e => {
+  if (controlsPanel.hidden) return;
+  if (controlsPanel.contains(e.target) || settingsToggle.contains(e.target)) return;
+  controlsPanel.hidden = true;
 });
 
 const proxyUrlInput = document.getElementById('proxyUrlInput');
@@ -1066,7 +1072,6 @@ window.addEventListener('scroll', () => {
   const h = document.getElementById('appHeader');
   if (y > lastY && y > 80) {
     h.classList.add('hidden');
-    if (!controlsPanel.hidden) controlsPanel.hidden = true;
   } else if (y < lastY || y < 10) {
     h.classList.remove('hidden');
   }

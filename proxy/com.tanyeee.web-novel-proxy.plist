@@ -7,10 +7,10 @@
   <key>ProgramArguments</key>
   <array>
     <string>/bin/bash</string>
-    <string>/Users/tanyeee/Documents/ebook/web-novel-browser/proxy/start_proxy.sh</string>
+    <string>/Users/tanyeee/Library/Application Support/web-novel-proxy/start_proxy.sh</string>
   </array>
   <key>WorkingDirectory</key>
-  <string>/Users/tanyeee/Documents/ebook/web-novel-browser/proxy</string>
+  <string>/Users/tanyeee/Library/Application Support/web-novel-proxy</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>
@@ -20,9 +20,11 @@
   <true/>
   <key>KeepAlive</key>
   <true/>
+  <key>ThrottleInterval</key>
+  <integer>5</integer>
   <key>StandardOutPath</key>
-  <string>/Users/tanyeee/Documents/ebook/web-novel-browser/proxy/proxy.log</string>
+  <string>/Users/tanyeee/Library/Application Support/web-novel-proxy/proxy.log</string>
   <key>StandardErrorPath</key>
-  <string>/Users/tanyeee/Documents/ebook/web-novel-browser/proxy/proxy.err.log</string>
+  <string>/Users/tanyeee/Library/Application Support/web-novel-proxy/proxy.err.log</string>
 </dict>
 </plist>

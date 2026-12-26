@@ -32,7 +32,10 @@
 <main id="main"></main>
 
 <div class="controls" id="controls" aria-label="表示・接続設定" hidden>
-  <div class="controls-section-title">表示設定</div>
+  <div class="controls-head">
+    <div class="controls-section-title">表示設定</div>
+    <button class="btn small" id="closeControlsBtn" type="button" aria-label="設定を閉じる">× 閉じる</button>
+  </div>
   <div class="controls-row">
     <label>文字サイズ
       <input type="range" id="fontSize" min="14" max="26" step="1" value="18">
