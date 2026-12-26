@@ -747,26 +747,29 @@ function renderCardList(items, { showRemove = false } = {}) {
     const shiori = getShiori(item.workId);
     const epNum = shiori && typeof shiori.episodeIndex === 'number' ? shiori.episodeIndex + 1 : null;
     const total = item.totalEpisodes || 0;
-    const pct = (epNum && total) ? Math.min(100, Math.round(epNum / total * 100)) : 0;
     const cachedCount = state.cachedCounts.get(item.workId) || 0;
-    const epSummary = total ? (epNum ? `${epNum} / ${total}話` : `全${total}話`) : '';
+    const epSummary = total ? (epNum ? `${epNum}/${total}話` : `全${total}話`) : '';
+    const siteLabel = SITE_LABELS[item.site] || item.site || '';
+    const metaParts = [siteLabel, epSummary].filter(Boolean).join(' · ');
 
     return `<div class="book-card" data-work-id="${esc(item.workId)}">
-      <div class="book-card-tags">
-        <span class="site-badge">${esc(SITE_LABELS[item.site] || item.site || '')}</span>
-        ${cachedCount > 0 ? `<span class="cached-tag">📥 ${cachedCount}${total ? '/' + total : ''}話保存</span>` : ''}
-        ${item.hasUpdate ? `<span class="update-tag">更新あり${item.newEpisodeCount > 0 ? ' +' + item.newEpisodeCount : ''}</span>` : ''}
+      <div class="book-card-body" data-open-url="${esc(shiori?.episodeUrl || item.workUrl)}" data-work-id-hint="${esc(item.workId)}" data-restore="1">
+        <h3>${esc(item.title)}</h3>
+        <div class="book-author">${item.author ? esc(item.author) : '&nbsp;'}</div>
+        <div class="book-meta-row">
+          ${item.hasUpdate ? `<span class="update-tag">更新${item.newEpisodeCount > 0 ? '+' + item.newEpisodeCount : ''}</span>` : ''}
+          ${metaParts ? `<span class="book-meta-text">${esc(metaParts)}</span>` : ''}
+          ${cachedCount > 0 ? `<span class="cached-tag">📥${cachedCount}</span>` : ''}
+        </div>
       </div>
-      <h3 data-open-url="${esc(shiori?.episodeUrl || item.workUrl)}" data-work-id-hint="${esc(item.workId)}" data-restore="1">${esc(item.title)}</h3>
-      ${(item.author || epSummary) ? `<div class="sub">
-        <span>${item.author ? '著：' + esc(item.author) : ''}</span>
-        <span>${esc(epSummary)}</span>
-      </div>` : ''}
-      ${pct > 0 ? `<div class="mini-bar"><i style="width:${pct}%"></i></div>` : ''}
-      <div class="card-actions">
-        ${shiori?.episodeUrl ? `<button class="btn primary small" type="button" data-open-url="${esc(shiori.episodeUrl)}" data-work-id-hint="${esc(item.workId)}" data-restore="1">続きから読む</button>` : ''}
-        <button class="btn small" type="button" data-open-url="${esc(item.workUrl)}" data-work-id-hint="${esc(item.workId)}">目次を開く</button>
-        ${showRemove ? `<button class="btn danger small" type="button" data-remove-bm="${esc(item.workId)}" data-remove-title="${esc(item.title)}">削除</button>` : ''}
+      <div class="book-card-side">
+        ${shiori?.episodeUrl
+          ? `<button class="btn primary tiny" type="button" data-open-url="${esc(shiori.episodeUrl)}" data-work-id-hint="${esc(item.workId)}" data-restore="1">読む</button>`
+          : `<button class="btn tiny" type="button" data-open-url="${esc(item.workUrl)}" data-work-id-hint="${esc(item.workId)}">読む</button>`}
+        <div class="book-card-sub-actions">
+          ${shiori?.episodeUrl ? `<button class="btn tiny" type="button" data-open-url="${esc(item.workUrl)}" data-work-id-hint="${esc(item.workId)}">目次</button>` : ''}
+          ${showRemove ? `<button class="btn danger tiny" type="button" data-remove-bm="${esc(item.workId)}" data-remove-title="${esc(item.title)}">削除</button>` : ''}
+        </div>
       </div>
     </div>`;
   }).join('')}</div>`;
