@@ -219,7 +219,9 @@ h3.section-title {
 }
 .book-card {
   display: block;
-  padding: 16px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--panel);
@@ -243,9 +245,12 @@ h3.section-title {
 }
 .book-card h3 {
   margin: 0 0 6px;
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.45;
   cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .update-tag {
   display: inline-block;
