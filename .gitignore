@@ -1,4 +1,5 @@
 proxy/.proxy_token
+proxy/.venv/
 __pycache__/
 *.pyc
 .DS_Store
