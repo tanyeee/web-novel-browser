@@ -479,7 +479,11 @@ async function applyEpisodeData(data, { restoreScroll = false, fromCache = false
   state.loading = false;
   render();
 
-  if (savedScrollY > 0) {
+  if (state.vertical) {
+    const mainEl = document.getElementById('main');
+    if (mainEl) mainEl.scrollLeft = 0;
+    window.scrollTo(0, 0);
+  } else if (savedScrollY > 0) {
     requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
   } else {
     window.scrollTo(0, 0);
@@ -1085,9 +1089,65 @@ window.addEventListener('scroll', () => {
   }
 }, { passive: true });
 
+function turnVerticalPage(direction) {
+  const mainEl = document.getElementById('main');
+  if (!mainEl) return;
+  const step = Math.max(120, Math.round(mainEl.clientWidth * 0.9));
+  mainEl.scrollBy({
+    left: direction === 'next' ? -step : step,
+    behavior: 'smooth'
+  });
+}
+
+let tapStart = null;
+const mainContainer = document.getElementById('main');
+mainContainer.addEventListener('pointerdown', e => {
+  if (!state.vertical || state.mode !== 'read') return;
+  if (e.button && e.button !== 0) return;
+  tapStart = { x: e.clientX, y: e.clientY, time: Date.now() };
+}, { passive: true });
+
+mainContainer.addEventListener('pointerup', e => {
+  if (!tapStart || !state.vertical || state.mode !== 'read') {
+    tapStart = null;
+    return;
+  }
+  const dx = e.clientX - tapStart.x;
+  const dy = e.clientY - tapStart.y;
+  const dt = Date.now() - tapStart.time;
+  tapStart = null;
+
+  if (!controlsPanel.hidden) return;
+  if (Math.hypot(dx, dy) > 12 || dt > 500) return;
+  if (e.target.closest('a, button, input, select, textarea, label, summary, details, .controls, header')) return;
+  if (window.getSelection && window.getSelection().toString().trim()) return;
+
+  const ratio = e.clientX / window.innerWidth;
+  const headerEl = document.getElementById('appHeader');
+  if (ratio < 0.35) {
+    turnVerticalPage('next');
+    if (headerEl) headerEl.classList.add('hidden');
+  } else if (ratio > 0.65) {
+    turnVerticalPage('prev');
+    if (headerEl) headerEl.classList.add('hidden');
+  } else if (headerEl) {
+    headerEl.classList.toggle('hidden');
+  }
+});
+
 window.addEventListener('keydown', e => {
   if (state.mode !== 'read' || !state.currentEpisode) return;
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  if (state.vertical) {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      turnVerticalPage('next');
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      turnVerticalPage('prev');
+    }
+    return;
+  }
   if (e.key === 'ArrowLeft' && state.currentEpisode.prevUrl) {
     openUrl(state.currentEpisode.prevUrl);
   } else if (e.key === 'ArrowRight' && state.currentEpisode.nextUrl) {
