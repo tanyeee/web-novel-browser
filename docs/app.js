@@ -749,8 +749,8 @@ function renderHome(main) {
   const bookmarks = getBookmarks();
   const history = getHistory().filter(h => !bookmarks.some(b => b.workId === h.workId));
   document.getElementById('progressText').textContent = state.online
-    ? (state.updateSummary || (bookmarks.length ? `ブックマーク ${bookmarks.length}件` : ''))
-    : '✈ オフライン';
+    ? (state.updateSummary || (bookmarks.length ? `${bookmarks.length}件` : ''))
+    : 'オフライン';
 
   const setupBanner = !state.proxyUrl
     ? `<div class="banner">
@@ -833,7 +833,7 @@ function renderToc(main) {
   const uncachedCount = Math.max(0, totalCount - cachedCount);
   const isDownloadingThis = state.download.active && state.download.workId === work.workId;
 
-  document.getElementById('progressText').textContent = `${SITE_LABELS[work.site] || work.site} · 保存 ${cachedCount}/${totalCount}話`;
+  document.getElementById('progressText').textContent = `全${totalCount}話`;
 
   let dlPanelHtml = '';
   if (isDownloadingThis) {
@@ -966,13 +966,10 @@ function renderRead(main) {
     const idx = state.currentWork.episodes.findIndex(e => e.url === ep.episodeUrl);
     if (idx >= 0) {
       progressPct = Math.round((idx + 1) / state.currentWork.episodes.length * 100);
-      progressLabel = `${idx + 1} / ${state.currentWork.episodes.length}話`;
+      progressLabel = `${idx + 1}/${state.currentWork.episodes.length}話`;
     }
   } else if (ep.episodeNumber) {
     progressLabel = `第${ep.episodeNumber}話`;
-  }
-  if (state.currentEpisodeFromCache) {
-    progressLabel += ' · 📥';
   }
   document.getElementById('progressText').textContent = progressLabel;
 
