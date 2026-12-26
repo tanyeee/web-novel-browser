@@ -350,6 +350,14 @@ function extractParagraphsFromHtml(containerHtml) {
 // Kakuyomu Parser
 // ---------------------------------------------------------------------------
 
+function stripTrailingDate(text) {
+  const s = String(text || '')
+    .replace(/\s*\d{4}年\d{1,2}月\d{1,2}日(?:\s*\d{1,2}:\d{2})?\s*$/, '')
+    .replace(/\s*\d{4}\/\d{1,2}\/\d{1,2}(?:\s*\d{1,2}:\d{2})?\s*$/, '')
+    .trim();
+  return s || String(text || '').trim();
+}
+
 function parseKakuyomuWork(url, htmlText, workId) {
   const origin = HTTPS_PREFIX + 'kakuyomu.jp';
   const workUrl = `${origin}/works/${workId}`;
@@ -358,7 +366,7 @@ function parseKakuyomuWork(url, htmlText, workId) {
   let synopsis = '';
   const episodes = [];
 
-  // 1) Primary: __NEXT_DATA__ Apollo State
+  // 1) Primary: __NEXT_DATA__ Apollo State (handles tableOfContents, tableOfContentsV2, parameterized keys)
   const nextDataMatch = htmlText.match(/<script\b[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
   if (nextDataMatch && nextDataMatch[1]) {
     try {
@@ -372,20 +380,63 @@ function parseKakuyomuWork(url, htmlText, workId) {
         if (authorRef && apollo[authorRef]) {
           author = apollo[authorRef].activityName || apollo[authorRef].name || '';
         }
-        const tocRefs = Array.isArray(workObj.tableOfContents) ? workObj.tableOfContents : [];
-        for (const tocRef of tocRefs) {
-          const tocObj = tocRef?.__ref ? apollo[tocRef.__ref] : null;
-          if (!tocObj) continue;
+
+        let tocRefs = [];
+        for (const [k, v] of Object.entries(workObj)) {
+          if (k.startsWith('tableOfContents') && Array.isArray(v) && v.length > 0) {
+            tocRefs = v;
+            break;
+          }
+        }
+
+        const seenEpIds = new Set();
+        const collectFromTocObj = tocObj => {
           const chapRef = tocObj.chapter?.__ref;
           const chapterTitle = (chapRef && apollo[chapRef]?.title) || '';
-          const epRefs = Array.isArray(tocObj.episodeUnions) ? tocObj.episodeUnions : [];
+          const epRefs = Array.isArray(tocObj.episodeUnions)
+            ? tocObj.episodeUnions
+            : (Array.isArray(tocObj.episodes) ? tocObj.episodes : []);
           for (const epRef of epRefs) {
             const epObj = epRef?.__ref ? apollo[epRef.__ref] : null;
-            if (epObj?.id && epObj?.title) {
+            const epId = epObj?.id ? String(epObj.id) : '';
+            if (epId && epObj?.title && !seenEpIds.has(epId)) {
+              seenEpIds.add(epId);
               episodes.push({
                 title: epObj.title,
-                url: `${origin}/works/${workId}/episodes/${epObj.id}`,
+                url: `${origin}/works/${workId}/episodes/${epId}`,
                 chapter: chapterTitle,
+                publishedAt: epObj.publishedAt || '',
+              });
+            }
+          }
+        };
+
+        for (const tocRef of tocRefs) {
+          const tocObj = tocRef?.__ref ? apollo[tocRef.__ref] : null;
+          if (tocObj && typeof tocObj === 'object') collectFromTocObj(tocObj);
+        }
+
+        if (episodes.length === 0) {
+          for (const [k, v] of Object.entries(apollo)) {
+            if (k.startsWith('TableOfContentsChapter:') && v && typeof v === 'object') {
+              collectFromTocObj(v);
+            }
+          }
+        }
+
+        if (episodes.length === 0) {
+          const rawEps = Object.entries(apollo)
+            .filter(([k, v]) => k.startsWith('Episode:') && v && v.id && v.title)
+            .map(([, v]) => v)
+            .sort((a, b) => String(a.publishedAt || '').localeCompare(String(b.publishedAt || '')));
+          for (const epObj of rawEps) {
+            const epId = String(epObj.id);
+            if (!seenEpIds.has(epId)) {
+              seenEpIds.add(epId);
+              episodes.push({
+                title: epObj.title,
+                url: `${origin}/works/${workId}/episodes/${epId}`,
+                chapter: '',
                 publishedAt: epObj.publishedAt || '',
               });
             }
@@ -397,7 +448,7 @@ function parseKakuyomuWork(url, htmlText, workId) {
     }
   }
 
-  // 2) Fallback: HTML regex extraction
+  // 2) Fallback: HTML regex extraction (strip <time> so publish date is not mixed into title)
   if (!title) {
     const h1 = extractBalancedElement(htmlText, /<h1\b[^>]*>/i);
     title = stripAllTags(h1) || '無題';
@@ -417,7 +468,8 @@ function parseKakuyomuWork(url, htmlText, workId) {
       const epUrl = `${origin}${m[1]}`;
       if (seen.has(epUrl)) continue;
       seen.add(epUrl);
-      const epTitle = stripAllTags(m[2]) || '無題';
+      const withoutTime = m[2].replace(/<time\b[^>]*>[\s\S]*?<\/time>/gi, '');
+      const epTitle = stripTrailingDate(stripAllTags(withoutTime)) || '無題';
       episodes.push({ title: epTitle, url: epUrl, chapter: '', publishedAt: '' });
     }
   }

@@ -223,6 +223,12 @@ def clean_text(el: Tag | None) -> str:
 # Kakuyomu Parser
 # ---------------------------------------------------------------------------
 
+def strip_trailing_date(text: str) -> str:
+    cleaned = re.sub(r"\s*\d{4}年\d{1,2}月\d{1,2}日(?:\s*\d{1,2}:\d{2})?\s*$", "", text)
+    cleaned = re.sub(r"\s*\d{4}/\d{1,2}/\d{1,2}(?:\s*\d{1,2}:\d{2})?\s*$", "", cleaned)
+    return cleaned.strip() or text.strip()
+
+
 def parse_kakuyomu_work(url: str, soup: BeautifulSoup, work_id: str) -> dict[str, Any]:
     work_url = f"https://kakuyomu.jp/works/{work_id}"
     title = ""
@@ -230,7 +236,7 @@ def parse_kakuyomu_work(url: str, soup: BeautifulSoup, work_id: str) -> dict[str
     synopsis = ""
     episodes: list[dict[str, Any]] = []
 
-    # 1) Try __NEXT_DATA__ (most reliable and complete for Kakuyomu)
+    # 1) Try __NEXT_DATA__ (handles tableOfContents, tableOfContentsV2, parameterized Apollo keys)
     next_script = soup.find("script", id="__NEXT_DATA__")
     if next_script and next_script.string:
         try:
@@ -249,26 +255,62 @@ def parse_kakuyomu_work(url: str, soup: BeautifulSoup, work_id: str) -> dict[str
                     author_obj = apollo.get(author_ref["__ref"], {})
                     author = author_obj.get("activityName") or author_obj.get("name") or ""
 
-                toc_refs = work_obj.get("tableOfContents") or []
-                for toc_ref in toc_refs:
-                    toc_obj = apollo.get(toc_ref.get("__ref", ""), {}) if isinstance(toc_ref, dict) else {}
+                toc_refs: list[Any] = []
+                for k, v in work_obj.items():
+                    if k.startswith("tableOfContents") and isinstance(v, list) and v:
+                        toc_refs = v
+                        break
+
+                seen_ep_ids: set[str] = set()
+
+                def collect_from_toc_obj(toc_obj: dict[str, Any]) -> None:
                     chapter_title = ""
                     chap_ref = toc_obj.get("chapter")
                     if isinstance(chap_ref, dict) and "__ref" in chap_ref:
                         chap_obj = apollo.get(chap_ref["__ref"], {})
                         chapter_title = chap_obj.get("title") or ""
 
-                    ep_refs = toc_obj.get("episodeUnions") or []
+                    ep_refs = toc_obj.get("episodeUnions") or toc_obj.get("episodes") or []
                     for ep_ref in ep_refs:
                         ep_obj = apollo.get(ep_ref.get("__ref", ""), {}) if isinstance(ep_ref, dict) else {}
-                        ep_id = ep_obj.get("id")
-                        ep_title = ep_obj.get("title")
-                        if ep_id and ep_title:
+                        ep_id = str(ep_obj.get("id") or "")
+                        ep_title = ep_obj.get("title") or ""
+                        if ep_id and ep_title and ep_id not in seen_ep_ids:
+                            seen_ep_ids.add(ep_id)
                             episodes.append(
                                 {
                                     "title": ep_title,
                                     "url": f"https://kakuyomu.jp/works/{work_id}/episodes/{ep_id}",
                                     "chapter": chapter_title,
+                                    "publishedAt": ep_obj.get("publishedAt") or "",
+                                }
+                            )
+
+                for toc_ref in toc_refs:
+                    toc_obj = apollo.get(toc_ref.get("__ref", ""), {}) if isinstance(toc_ref, dict) else {}
+                    if isinstance(toc_obj, dict):
+                        collect_from_toc_obj(toc_obj)
+
+                if not episodes:
+                    for k, v in apollo.items():
+                        if k.startswith("TableOfContentsChapter:") and isinstance(v, dict):
+                            collect_from_toc_obj(v)
+
+                if not episodes:
+                    raw_eps = [
+                        v for k, v in apollo.items()
+                        if k.startswith("Episode:") and isinstance(v, dict) and v.get("id") and v.get("title")
+                    ]
+                    raw_eps.sort(key=lambda e: str(e.get("publishedAt") or ""))
+                    for ep_obj in raw_eps:
+                        ep_id = str(ep_obj["id"])
+                        if ep_id not in seen_ep_ids:
+                            seen_ep_ids.add(ep_id)
+                            episodes.append(
+                                {
+                                    "title": ep_obj["title"],
+                                    "url": f"https://kakuyomu.jp/works/{work_id}/episodes/{ep_id}",
+                                    "chapter": "",
                                     "publishedAt": ep_obj.get("publishedAt") or "",
                                 }
                             )
@@ -301,10 +343,17 @@ def parse_kakuyomu_work(url: str, soup: BeautifulSoup, work_id: str) -> dict[str
                 continue
             seen.add(full_ep_url)
             ep_title_el = el.select_one(".widget-toc-episode-titleLabel")
-            ep_title = clean_text(ep_title_el) or clean_text(el) or "無題"
+            if ep_title_el:
+                ep_title = clean_text(ep_title_el)
+            else:
+                parts = [
+                    str(child) for child in el.descendants
+                    if isinstance(child, NavigableString) and child.find_parent("time") is None
+                ]
+                ep_title = strip_trailing_date(re.sub(r"\s+", " ", "".join(parts)).strip())
             episodes.append(
                 {
-                    "title": ep_title,
+                    "title": ep_title or "無題",
                     "url": full_ep_url,
                     "chapter": current_chapter,
                     "publishedAt": "",
