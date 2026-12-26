@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ebook — 小説リーダー</title>
+<style>
+:root{--bg:#fdf6ec;--text:#2b2b2b;--accent:#c96a2b;--panel:#fff;--muted:#8a7a68;--border:#e8dcc8}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font,'Hiragino Kaku Gothic ProN','Hiragino Sans',sans-serif);background:var(--bg);color:var(--text);transition:background .2s,color .2s}
+header{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--border);padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;transition:transform .25s}
+header.hidden{transform:translateY(-110%)}
+header h1{font-size:18px;margin:0;letter-spacing:.05em;cursor:pointer}
+header h1 span{color:var(--accent)}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button,.btn{border:1px solid var(--border);background:var(--panel);color:var(--text);padding:7px 12px;border-radius:999px;cursor:pointer;font-size:14px}
+nav button.active,.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{max-width:760px;margin:0 auto;padding:24px 18px 90px}
+.meta{color:var(--muted);font-size:13px;line-height:1.7;margin:0 0 18px}
+h2{font-size:24px;line-height:1.5;margin:8px 0 16px}
+article p{line-height:2;margin:0 0 1.2em;font-size:var(--size,18px)}
+article p.indent{text-indent:1em}
+.shelf{display:grid;gap:12px;margin:16px 0 28px}
+.book-card{display:block;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:inherit;text-decoration:none;transition:border-color .15s}
+.book-card:hover,.book-card.current{border-color:var(--accent)}
+.book-card h3{margin:0 0 6px;font-size:18px;line-height:1.45}
+.book-card .sub{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.book-card .mini-bar{height:5px;background:var(--border);border-radius:99px;overflow:hidden}
+.book-card .mini-bar i{display:block;height:100%;background:var(--accent)}
+.toc{display:grid;gap:8px;margin:16px 0 28px}
+.toc a{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--panel);color:inherit;text-decoration:none}
+.toc a:hover,.toc a.current{border-color:var(--accent)}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:34px}
+.pager a,.pager span{padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:inherit;text-decoration:none}
+.pager a:hover{border-color:var(--accent)}
+.controls{position:fixed;left:82px;right:auto;bottom:78px;z-index:20;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-height:62vh;max-width:calc(100vw - 98px);overflow:auto}
+.controls[hidden]{display:none}
+.settings-toggle{position:fixed;left:82px;bottom:26px;width:44px;height:44px;padding:0;border:1px solid var(--border);border-radius:50%;background:rgba(255,255,255,.72);box-shadow:0 2px 8px rgba(0,0,0,.12);color:var(--text);cursor:pointer;z-index:30;display:flex;align-items:center;justify-content:center}
+.settings-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.dark .settings-toggle{background:rgba(38,38,43,.72);border-color:#3a3a40;box-shadow:0 2px 8px rgba(0,0,0,.35);color:#f0e8dc}
+.controls label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.controls input[type=range]{width:110px}
+.controls select{padding:6px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)}
+.swatches{display:flex;gap:6px}
+.swatch{width:26px;height:26px;border-radius:50%;border:2px solid rgba(0,0,0,.15);cursor:pointer;padding:0}
+.vertical{writing-mode:vertical-rl;text-orientation:mixed}
+.vertical article p{text-indent:0}
+.vertical .toc a{flex-direction:column}
+.progress{height:6px;background:var(--border);border-radius:99px;overflow:hidden;margin:0 0 22px}
+.progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.reading-progress{font-size:13px;color:var(--muted)}
+@media(max-width:640px){main{padding:18px 14px 120px}h2{font-size:21px}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="brandTitle">e<span>book</span></h1>
+  <nav id="modeNav" aria-label="表示モード">
+    <button data-mode="shelf">🗂 本棚</button>
+    <button data-mode="paged" class="active">📖 1話ずつ</button>
+    <button data-mode="continuous">📜 通し読み</button>
+    <button data-mode="toc">📚 目次</button>
+  </nav>
+  <span class="reading-progress" id="progressText"></span>
+</header>
+
+<main id="main"></main>
+
+<button class="settings-toggle" id="settingsToggle" type="button" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+<div class="controls" id="controls" aria-label="表示設定" hidden>
+  <label>文字サイズ <input type="range" id="fontSize" min="14" max="26" step="1" value="18"> <span id="fontSizeLabel">18px</span></label>
+  <label>フォント
+    <select id="fontFamily">
+      <option value="'Hiragino Kaku Gothic ProN','Hiragino Sans',sans-serif">ゴシック</option>
+      <option value="'Hiragino Mincho ProN','Hiragino Serif',serif">明朝</option>
+      <option value="'Shippori Mincho',serif">しっぽり明朝</option>
+      <option value="'Zen Maru Gothic',sans-serif">丸ゴシック</option>
+      <option value="monospace">等幅</option>
+    </select>
+  </label>
+  <label>文字色
+    <span class="swatches">
+      <button class="swatch" data-text="#2b2b2b" style="background:#2b2b2b" aria-label="黒"></button>
+      <button class="swatch" data-text="#1a1a1a" style="background:#1a1a1a" aria-label="濃い黒"></button>
+      <button class="swatch" data-text="#5a4632" style="background:#5a4632" aria-label="茶"></button>
+      <button class="swatch" data-text="#e8e0d0" style="background:#e8e0d0" aria-label="明るい"></button>
+    </span>
+  </label>
+  <label>背景色
+    <span class="swatches">
+      <button class="swatch" data-bg="#fdf6ec" style="background:#fdf6ec" aria-label="生成り"></button>
+      <button class="swatch" data-bg="#ffffff" style="background:#fff" aria-label="白"></button>
+      <button class="swatch" data-bg="#1e1e22" style="background:#1e1e22" aria-label="ダーク"></button>
+      <button class="swatch" data-bg="#e9f2e6" style="background:#e9f2e6" aria-label="緑"></button>
+      <button class="swatch" data-bg="#f7e8e8" style="background:#f7e8e8" aria-label="ピンク"></button>
+    </span>
+  </label>
+  <button class="btn" id="orientationBtn">↕ 縦書きにする</button>
+  <button class="btn" id="resetBtn">表示設定をリセット</button>
+</div>
+
+<script>
+const LIBRARY = [
+  /*__LIBRARY_PLACEHOLDER__*/
+];
+
+const bookCache = new Map();
+
+function getSavedEp(bookId){
+  const v = localStorage.getItem('ebook:ep:' + bookId);
+  if(v !== null) return Math.max(0, Number(v) || 0);
+  if(bookId === 'magia-takusa' && localStorage.getItem('bookapp:episode') !== null){
+    return Math.max(0, Number(localStorage.getItem('bookapp:episode')) || 0);
+  }
+  return 0;
+}
+function setSavedEp(bookId, idx){
+  localStorage.setItem('ebook:ep:' + bookId, String(idx));
+}
+
+const defaultBookId = (LIBRARY[0] && LIBRARY[0].id) || '';
+const savedBookId = localStorage.getItem('ebook:book') || defaultBookId;
+const initialBook = LIBRARY.find(b => b.id === savedBookId) || LIBRARY[0] || null;
+
+const state = {
+  bookId: initialBook ? initialBook.id : '',
+  mode: localStorage.getItem('ebook:mode') || (LIBRARY.length > 1 ? 'shelf' : 'paged'),
+  fontSize: Number(localStorage.getItem('ebook:fontSize') || localStorage.getItem('bookapp:fontSize') || 18),
+  fontFamily: localStorage.getItem('ebook:fontFamily') || localStorage.getItem('bookapp:fontFamily') || "'Hiragino Kaku Gothic ProN','Hiragino Sans',sans-serif",
+  bg: localStorage.getItem('ebook:bg') || localStorage.getItem('bookapp:bg') || '#fdf6ec',
+  text: localStorage.getItem('ebook:text') || localStorage.getItem('bookapp:text') || '#2b2b2b',
+  vertical: (localStorage.getItem('ebook:vertical') ?? localStorage.getItem('bookapp:vertical')) === '1'
+};
+
+function savePrefs(){
+  localStorage.setItem('ebook:book', state.bookId);
+  localStorage.setItem('ebook:mode', state.mode);
+  localStorage.setItem('ebook:fontSize', String(state.fontSize));
+  localStorage.setItem('ebook:fontFamily', state.fontFamily);
+  localStorage.setItem('ebook:bg', state.bg);
+  localStorage.setItem('ebook:text', state.text);
+  localStorage.setItem('ebook:vertical', state.vertical ? '1' : '0');
+}
+
+function luminance(hex){
+  const c = hex.replace('#','');
+  const r = parseInt(c.substr(0,2),16)/255, g = parseInt(c.substr(2,2),16)/255, b = parseInt(c.substr(4,2),16)/255;
+  return 0.2126*r + 0.7152*g + 0.0722*b;
+}
+
+function apply(){
+  document.body.style.setProperty('--bg', state.bg);
+  document.body.style.setProperty('--text', state.text);
+  const lum = luminance(state.bg);
+  document.body.classList.toggle('dark', lum < 0.35);
+  if(lum < 0.35){
+    document.body.style.setProperty('--panel','#26262b');
+    document.body.style.setProperty('--border','#3a3a40');
+    document.body.style.setProperty('--muted','#9a9aa0');
+    if(['#2b2b2b','#1a1a1a'].includes(state.text.toLowerCase())) document.body.style.setProperty('--text','#f0e8dc');
+  } else {
+    document.body.style.setProperty('--panel','#ffffff');
+    document.body.style.setProperty('--border','#e8dcc8');
+    document.body.style.setProperty('--muted','#8a7a68');
+  }
+  document.body.style.setProperty('--size', state.fontSize + 'px');
+  document.body.style.setProperty('--font', state.fontFamily);
+  document.body.classList.toggle('vertical', state.vertical && state.mode !== 'shelf');
+  document.getElementById('fontSize').value = state.fontSize;
+  document.getElementById('fontSizeLabel').textContent = state.fontSize + 'px';
+  document.getElementById('fontFamily').value = state.fontFamily;
+  document.getElementById('orientationBtn').textContent = state.vertical ? '↔ 横書きにする' : '↕ 縦書きにする';
+  document.querySelectorAll('#modeNav button').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+}
+
+function esc(s){ return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function article(ep){ return `<article><h2>${esc(ep.title)}</h2>${ep.body.map(p => `<p class="indent">${esc(p)}</p>`).join('')}</article>`; }
+
+async function loadEpisodes(book){
+  if(bookCache.has(book.id)) return bookCache.get(book.id);
+  if(Array.isArray(book.episodes)){
+    bookCache.set(book.id, book.episodes);
+    return book.episodes;
+  }
+  const bin = atob(book.gz);
+  const bytes = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  if(typeof DecompressionStream === 'undefined'){
+    throw new Error('このブラウザは gzip 展開（DecompressionStream）に未対応です（iOS 16.4+ が必要）');
+  }
+  const ds = new DecompressionStream('gzip');
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  const episodes = await new Response(stream).json();
+  bookCache.set(book.id, episodes);
+  return episodes;
+}
+
+async function render(){
+  apply();
+  const main = document.getElementById('main');
+  if(!LIBRARY.length){
+    main.innerHTML = '<p class="meta">bookdata/ に作品が見つかりません。</p>';
+    return;
+  }
+
+  if(state.mode === 'shelf'){
+    document.title = 'ebook — 本棚';
+    document.getElementById('progressText').textContent = `全${LIBRARY.length}作品`;
+    main.innerHTML = `<h2>本棚</h2><div class="shelf">${LIBRARY.map(b => {
+      const epIdx = Math.min(getSavedEp(b.id), Math.max(0, b.count - 1));
+      const pct = b.count ? Math.round((epIdx + 1) / b.count * 100) : 0;
+      const cur = b.id === state.bookId ? ' current' : '';
+      return `<a href="#" class="book-card${cur}" data-book="${esc(b.id)}">
+        <h3>${esc(b.title)}</h3>
+        <div class="sub"><span>${b.author ? '著：' + esc(b.author) : esc(b.id)}</span><span>${epIdx + 1} / ${b.count}話（${pct}%）</span></div>
+        <div class="mini-bar"><i style="width:${pct}%"></i></div>
+      </a>`;
+    }).join('')}</div>`;
+    main.querySelectorAll('[data-book]').forEach(a => a.onclick = ev => {
+      ev.preventDefault();
+      state.bookId = a.dataset.book;
+      state.mode = 'paged';
+      savePrefs();
+      render();
+      window.scrollTo(0, 0);
+    });
+    return;
+  }
+
+  const book = LIBRARY.find(b => b.id === state.bookId) || LIBRARY[0];
+  state.bookId = book.id;
+  document.title = `${book.title} — ebook`;
+  main.innerHTML = '<p class="meta">読み込み中…</p>';
+
+  let episodes;
+  try {
+    episodes = await loadEpisodes(book);
+  } catch(err){
+    main.innerHTML = `<p class="meta">読み込みエラー：${esc(err.message)}</p>`;
+    return;
+  }
+
+  const total = episodes.length;
+  let epIdx = Math.min(getSavedEp(book.id), Math.max(0, total - 1));
+  const metaHtml = `<p class="meta">${esc(book.title)}${book.author ? '<br>著：' + esc(book.author) : ''}<br>${esc(book.note)}</p>`;
+
+  if(state.mode === 'toc'){
+    document.getElementById('progressText').textContent = `全${total}話`;
+    main.innerHTML = `${metaHtml}<h2>目次</h2><div class="toc">${episodes.map((e, i) =>
+      `<a href="#" data-ep="${i}" class="${i === epIdx ? 'current' : ''}"><span>${esc(e.title)}</span><span>${i + 1}話 →</span></a>`
+    ).join('')}</div>`;
+    main.querySelectorAll('[data-ep]').forEach(a => a.onclick = ev => {
+      ev.preventDefault();
+      setSavedEp(book.id, Number(a.dataset.ep));
+      state.mode = 'paged';
+      savePrefs();
+      render();
+      window.scrollTo(0, 0);
+    });
+    return;
+  }
+
+  if(state.mode === 'continuous'){
+    document.getElementById('progressText').textContent = `通し読み · 全${total}話`;
+    main.innerHTML = `${metaHtml}<div class="progress"><i id="bar"></i></div>${episodes.map(article).join('<hr>')}`;
+    return;
+  }
+
+  const ep = episodes[epIdx] || episodes[0];
+  document.getElementById('progressText').textContent = `${epIdx + 1} / ${total}話`;
+  main.innerHTML = `${metaHtml}<div class="progress"><i style="width:${Math.round((epIdx + 1) / total * 100)}%"></i></div>${article(ep)}<nav class="pager">${epIdx > 0 ? '<a href="#" data-prev>← 前の話</a>' : '<span>← 最初の話</span>'}${epIdx < total - 1 ? '<a href="#" data-next>次の話 →</a>' : '<span>最終話です</span>'}</nav>`;
+  const prev = main.querySelector('[data-prev]');
+  if(prev) prev.onclick = e => { e.preventDefault(); setSavedEp(book.id, epIdx - 1); render(); window.scrollTo(0, 0); };
+  const next = main.querySelector('[data-next]');
+  if(next) next.onclick = e => { e.preventDefault(); setSavedEp(book.id, epIdx + 1); render(); window.scrollTo(0, 0); };
+}
+
+document.getElementById('brandTitle').onclick = () => { state.mode = 'shelf'; savePrefs(); render(); window.scrollTo(0, 0); };
+document.querySelectorAll('#modeNav button').forEach(b => b.onclick = () => { state.mode = b.dataset.mode; savePrefs(); render(); window.scrollTo(0, 0); });
+document.getElementById('fontSize').oninput = e => { state.fontSize = Number(e.target.value); savePrefs(); apply(); };
+document.getElementById('fontFamily').onchange = e => { state.fontFamily = e.target.value; savePrefs(); apply(); };
+document.querySelectorAll('[data-text]').forEach(b => b.onclick = () => { state.text = b.dataset.text; savePrefs(); apply(); });
+document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { state.bg = b.dataset.bg; savePrefs(); apply(); });
+document.getElementById('orientationBtn').onclick = () => { state.vertical = !state.vertical; savePrefs(); render(); };
+document.getElementById('resetBtn').onclick = () => {
+  ['ebook:fontSize','ebook:fontFamily','ebook:bg','ebook:text','ebook:vertical'].forEach(k => localStorage.removeItem(k));
+  location.reload();
+};
+document.addEventListener('scroll', () => {
+  if(state.mode !== 'continuous') return;
+  const h = document.documentElement;
+  const p = h.scrollHeight > h.clientHeight ? Math.round(h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) : 0;
+  const bar = document.getElementById('bar');
+  if(bar) bar.style.width = p + '%';
+});
+document.getElementById('settingsToggle').addEventListener('click', () => {
+  const c = document.getElementById('controls');
+  c.hidden = !c.hidden;
+});
+let lastY = 0;
+window.addEventListener('scroll', () => {
+  const y = window.scrollY;
+  const h = document.querySelector('header');
+  if(y > lastY && y > 80) h.classList.add('hidden');
+  else if(y < lastY || y < 10) h.classList.remove('hidden');
+  lastY = y;
+}, {passive: true});
+render();
+</script>
+</body>
+</html>

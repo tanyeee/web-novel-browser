@@ -1,0 +1,7 @@
+name = "web-novel-proxy"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# GitHub Pages 公開後、自分のオリジンに固定するとさらに安全です
+ALLOWED_ORIGIN = "*"
