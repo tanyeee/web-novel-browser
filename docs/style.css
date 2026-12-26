@@ -29,8 +29,8 @@ header {
   padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
   transition: transform .25s;
 }
 header.hidden { transform: translateY(-110%); }
@@ -39,7 +39,14 @@ nav {
   display: flex;
   gap: 6px;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+.header-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 nav button, .btn {
   border: 1px solid var(--border);
@@ -74,14 +81,21 @@ nav button.active, .btn.primary {
   border-color: rgba(180, 60, 60, .35);
 }
 
-/* Icon buttons placed right next to 目次 inside header (hide with header on scroll) */
+/* Icon buttons on the right side of header (hide with header on scroll) */
 .icon-btn,
 .settings-toggle {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
   width: 34px;
   height: 34px;
   padding: 0;
   border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 .icon-btn svg,
 .settings-toggle svg {
@@ -396,11 +410,12 @@ article ruby rt { font-size: .55em; }
 }
 .controls[hidden] { display: none; }
 .controls-inner {
-  max-width: 720px;
+  max-width: 760px;
+  width: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 .controls-head {
   display: flex;
@@ -501,28 +516,34 @@ article ruby rt { font-size: .55em; }
 .swatch-rows {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
 }
 .swatches {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
+  width: 100%;
 }
 .swatches-4 {
-  grid-template-columns: repeat(4, 34px);
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
 }
 .swatches-6 {
   grid-template-columns: repeat(6, 1fr);
   justify-items: center;
 }
 .swatch {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: 2px solid rgba(0, 0, 0, .18);
   cursor: pointer;
   padding: 0;
+}
+.swatch.swatch-text {
+  width: 40px;
+  height: 40px;
 }
 .swatch.active {
   box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
@@ -532,7 +553,8 @@ body.dark .swatch {
 }
 .orientation-btn {
   width: 100%;
-  padding: 13px 16px;
+  margin-top: 4px;
+  padding: 14px 16px;
   font-size: 15px;
   font-weight: 600;
   justify-content: center;

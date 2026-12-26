@@ -767,7 +767,6 @@ function renderHome(main) {
         <input type="url" id="urlInput" placeholder="作品トップまたはエピソードの URL を貼り付け" required>
         <button class="btn primary" type="submit">開く</button>
       </form>
-      <p class="url-hint">対応サイト：カクヨム（<code>kakuyomu.jp</code>）／小説家になろう（<code>ncode.syosetu.com</code>）／ノクターン（<code>novel18.syosetu.com</code>）。読んだ話は自動保存され、目次からまとめてオフライン保存もできます。</p>
     </section>
     ${state.error ? `<div class="error-box">${esc(state.error)}</div>` : ''}
     ${state.loading ? '<p class="loading">プロキシ経由で読み込み中…</p>' : ''}

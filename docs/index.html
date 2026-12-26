@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=8">
 </head>
 <body>
 <header id="appHeader">
@@ -19,20 +19,24 @@
     <button data-mode="home" class="active">ホーム</button>
     <button data-mode="read" id="navReadBtn" disabled>1話ずつ</button>
     <button data-mode="toc" id="navTocBtn" disabled>目次</button>
+  </nav>
+  <div class="header-right">
+    <span class="reading-progress" id="progressText"></span>
+    <button class="icon-btn" id="refreshHeaderBtn" type="button" aria-label="更新を確認" title="更新">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 12a9 9 0 0 1-15.5 6.36"/>
+        <path d="M3 12a9 9 0 0 1 15.5-6.36"/>
+        <polyline points="21 4 21 9 16 9"/>
+        <polyline points="3 20 3 15 8 15"/>
+      </svg>
+    </button>
     <button class="icon-btn settings-toggle" id="settingsToggle" type="button" aria-label="表示・接続設定" title="設定">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="3"/>
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
       </svg>
     </button>
-    <button class="icon-btn" id="refreshHeaderBtn" type="button" aria-label="更新を確認" title="更新">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-        <polyline points="21 3 21 9 15 9"/>
-      </svg>
-    </button>
-  </nav>
-  <span class="reading-progress" id="progressText"></span>
+  </div>
 </header>
 
 <main id="main"></main>
@@ -93,10 +97,10 @@
     <div class="controls-field">
       <div class="controls-label">文字色</div>
       <div class="swatches swatches-4">
-        <button class="swatch" data-text="#2b2b2b" style="background:#2b2b2b" aria-label="黒" title="黒"></button>
-        <button class="swatch" data-text="#1a1a1a" style="background:#1a1a1a" aria-label="濃い黒" title="濃い黒"></button>
-        <button class="swatch" data-text="#4f463c" style="background:#4f463c" aria-label="茶" title="茶"></button>
-        <button class="swatch" data-text="#e8e0d0" style="background:#e8e0d0" aria-label="明るい" title="明るい"></button>
+        <button class="swatch swatch-text" data-text="#2b2b2b" style="background:#2b2b2b" aria-label="黒" title="黒"></button>
+        <button class="swatch swatch-text" data-text="#1a1a1a" style="background:#1a1a1a" aria-label="濃い黒" title="濃い黒"></button>
+        <button class="swatch swatch-text" data-text="#4f463c" style="background:#4f463c" aria-label="茶" title="茶"></button>
+        <button class="swatch swatch-text" data-text="#e8e0d0" style="background:#e8e0d0" aria-label="明るい" title="明るい"></button>
       </div>
     </div>
 
@@ -126,7 +130,7 @@
   </div>
 </div>
 
-<script src="./offline-db.js"></script>
-<script src="./app.js"></script>
+<script src="./offline-db.js?v=8"></script>
+<script src="./app.js?v=8"></script>
 </body>
 </html>

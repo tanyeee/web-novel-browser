@@ -382,12 +382,27 @@ def parse_kakuyomu_episode(url: str, soup: BeautifulSoup, work_id: str) -> dict[
     ep_title = clean_text(soup.select_one(".widget-episodeTitle, header h1"))
     chapter_title = clean_text(soup.select_one(".chapterTitle, .widget-episodeTitle-chapter"))
 
-    work_title_el = soup.select_one("#contentMain-header-workTitle a, #contentMain-header-workTitle, a[href='/works/" + work_id + "']")
-    work_title = clean_text(work_title_el)
+    invalid_titles = {"閉じる", "戻る", "目次", "作品トップ", ""}
+    work_title = ""
+    for sel in ("#contentMain-header-workTitle a", "#contentMain-header-workTitle", "#workTitle a", "#workTitle"):
+        cand = clean_text(soup.select_one(sel))
+        if cand and cand not in invalid_titles:
+            work_title = cand
+            break
+    if not work_title:
+        for a in soup.select(f"a[href='/works/{work_id}']"):
+            cand = clean_text(a)
+            if cand and cand not in invalid_titles:
+                work_title = cand
+                break
     if not work_title:
         og_title = soup.find("meta", attrs={"property": "og:title"})
         if og_title and og_title.get("content"):
-            work_title = og_title["content"].split(" - ")[0].strip()
+            parts = [p.strip() for p in og_title["content"].split(" - ") if p.strip() and p.strip() != "カクヨム"]
+            if len(parts) >= 2 and parts[0] == ep_title:
+                work_title = parts[1]
+            elif parts:
+                work_title = parts[-1]
 
     author_el = soup.select_one("#contentMain-header-author, a[href^='/users/']")
     author = clean_text(author_el)
