@@ -128,9 +128,27 @@ async function fetchHtmlSafely(initialUrl, refresh) {
 
     const headers = {
       'User-Agent': USER_AGENT,
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'ja,en-US;q=0.9,en;q=0.8',
+      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+      'Accept-Language': 'ja-JP,ja;q=0.9,en-US;q=0.8,en;q=0.7',
+      'Upgrade-Insecure-Requests': '1',
+      'Sec-Fetch-Dest': 'document',
+      'Sec-Fetch-Mode': 'navigate',
+      'Sec-Fetch-Site': 'same-origin',
+      'Sec-Fetch-User': '?1',
+      'sec-ch-ua': '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+      'sec-ch-ua-mobile': '?0',
+      'sec-ch-ua-platform': '"macOS"',
     };
+
+    // Set natural same-origin Referer for episode pages
+    if (host === 'kakuyomu.jp') {
+      const m = parsed.pathname.match(/^\/works\/(\d+)\/episodes\/\d+/);
+      headers['Referer'] = m ? `${HTTPS_PREFIX}${host}/works/${m[1]}` : `${HTTPS_PREFIX}${host}/`;
+    } else if (host === 'ncode.syosetu.com' || host === 'novel18.syosetu.com') {
+      const m = parsed.pathname.match(/^\/([a-zA-Z0-9]+)\/\d+/);
+      headers['Referer'] = m ? `${HTTPS_PREFIX}${host}/${m[1]}/` : `${HTTPS_PREFIX}${host}/`;
+    }
+
     if (host === 'novel18.syosetu.com') {
       headers['Cookie'] = 'over18=yes';
     }
@@ -158,6 +176,9 @@ async function fetchHtmlSafely(initialUrl, refresh) {
     }
 
     if (!resp.ok) {
+      if (resp.status === 403 && (resp.headers.get('cf-mitigated') || resp.headers.get('server')?.toLowerCase().includes('cloudflare'))) {
+        throw new Error('対象サイトのボット対策（HTTP 403）により Cloudflare Worker からの取得がブロックされました。自宅 Mac プロキシ（案 B）への切替をお試しください。');
+      }
       throw new Error(`対象サイトから HTTP ${resp.status} エラーが返りました。`);
     }
 

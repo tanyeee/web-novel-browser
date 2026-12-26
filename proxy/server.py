@@ -119,10 +119,21 @@ def fetch_html(url: str) -> tuple[str, str]:
     host = (parsed.hostname or "").lower()
     headers = {
         "User-Agent": USER_AGENT,
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "Accept-Language": "ja-JP,ja;q=0.9,en-US;q=0.8,en;q=0.7",
         "Accept-Encoding": "gzip",
+        "Upgrade-Insecure-Requests": "1",
+        "Sec-Fetch-Dest": "document",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "same-origin",
+        "Sec-Fetch-User": "?1",
     }
+    if host == "kakuyomu.jp":
+        m = re.match(r"^/works/(\d+)/episodes/\d+", parsed.path)
+        headers["Referer"] = f"https://{host}/works/{m.group(1)}" if m else f"https://{host}/"
+    elif host in ("ncode.syosetu.com", "novel18.syosetu.com"):
+        m = re.match(r"^/([a-zA-Z0-9]+)/\d+", parsed.path)
+        headers["Referer"] = f"https://{host}/{m.group(1)}/" if m else f"https://{host}/"
     if host == "novel18.syosetu.com":
         headers["Cookie"] = "over18=yes"
 
