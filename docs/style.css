@@ -1,11 +1,20 @@
 :root {
   --bg: #fcf8ef;
   --text: #2b2b2b;
-  --accent: #c96a2b;
+  --accent: #368f78;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(54, 143, 120, .14);
+  --accent-border: rgba(54, 143, 120, .42);
   --panel: #ffffff;
   --muted: #8a7a68;
   --border: #e8dcc8;
   --lh: 1.8;
+}
+body.dark {
+  --accent: #8cc4b4;
+  --accent-text: #14221e;
+  --accent-soft: rgba(140, 196, 180, .16);
+  --accent-border: rgba(140, 196, 180, .48);
 }
 
 * { box-sizing: border-box; }
@@ -69,8 +78,9 @@ nav button:disabled, .btn:disabled {
 }
 nav button.active, .btn.primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-text);
   border-color: var(--accent);
+  font-weight: 600;
 }
 .btn.small {
   padding: 5px 10px;
@@ -241,9 +251,9 @@ h3.section-title {
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(201, 106, 43, .16);
+  background: var(--accent-soft);
   color: var(--accent);
-  border: 1px solid rgba(201, 106, 43, .45);
+  border: 1px solid var(--accent-border);
   white-space: nowrap;
 }
 .book-card .sub {
@@ -329,7 +339,7 @@ h3.section-title {
   text-decoration: none;
 }
 .toc a:hover, .toc a.current { border-color: var(--accent); }
-.toc a.current { background: rgba(201, 106, 43, .08); }
+.toc a.current { background: var(--accent-soft); }
 .toc-ep-num {
   font-size: 12px;
   color: var(--muted);
@@ -614,7 +624,7 @@ body.vertical header {
 
 /* Offline & Batch Download UI */
 .offline-banner {
-  background: rgba(201, 106, 43, .12);
+  background: var(--accent-soft);
   border: 1px solid var(--accent);
   border-radius: 12px;
   padding: 10px 14px;
