@@ -187,8 +187,9 @@ def extract_paragraphs(container: Tag | None) -> tuple[list[str], list[str]]:
         for p in p_tags:
             safe = sanitize_inline_node(p).strip()
             plain = p.get_text("", strip=False).strip("\r\n")
-            if not safe and not plain:
-                # Preserve intentional blank line as empty spacer only if non-consecutive
+            is_blank = (not plain.strip()) and (not safe or re.fullmatch(r"(?:<br>\s*)+", safe, re.IGNORECASE) is not None)
+            if is_blank:
+                # Preserve intentional blank line as a single spacer (collapse consecutive blank lines)
                 if html_list and html_list[-1] != "":
                     html_list.append("")
                     plain_list.append("")

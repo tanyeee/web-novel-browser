@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wnb-shell-v2';
+const CACHE_NAME = 'wnb-shell-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -27,7 +27,6 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Only cache same-origin app shell; never intercept proxy API calls
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(

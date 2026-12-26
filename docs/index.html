@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#fdf6ec" id="themeColorMeta">
+<meta name="theme-color" content="#f7ecd8" id="themeColorMeta">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="WebNovel">
-<title>WebNovel — 小説リーダーブラウザ</title>
+<title>小説リーダー</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon.svg">
@@ -15,23 +15,21 @@
 </head>
 <body>
 <header id="appHeader">
-  <h1 id="brandTitle">web<span>novel</span></h1>
   <nav id="modeNav" aria-label="表示モード">
-    <button data-mode="home" class="active">🔖 ホーム</button>
-    <button data-mode="read" id="navReadBtn" disabled>📖 1話ずつ</button>
-    <button data-mode="toc" id="navTocBtn" disabled>📚 目次</button>
+    <button data-mode="home" class="active">ホーム</button>
+    <button data-mode="read" id="navReadBtn" disabled>1話ずつ</button>
+    <button data-mode="toc" id="navTocBtn" disabled>目次</button>
+    <button class="settings-toggle" id="settingsToggle" type="button" aria-label="表示・接続設定" title="設定">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
   </nav>
   <span class="reading-progress" id="progressText"></span>
 </header>
 
 <main id="main"></main>
-
-<button class="settings-toggle" id="settingsToggle" type="button" aria-label="設定">
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="3"/>
-    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-  </svg>
-</button>
 
 <div class="controls" id="controls" aria-label="表示・接続設定" hidden>
   <div class="controls-section-title">表示設定</div>
@@ -42,12 +40,19 @@
     </label>
   </div>
   <div class="controls-row">
+    <label>行間
+      <input type="range" id="lineHeight" min="1.4" max="2.4" step="0.1" value="1.8">
+      <span id="lineHeightLabel">1.8</span>
+    </label>
+  </div>
+  <div class="controls-row">
     <label>フォント
       <select id="fontFamily">
-        <option value="'Hiragino Kaku Gothic ProN','Hiragino Sans',sans-serif">ゴシック</option>
-        <option value="'Hiragino Mincho ProN','Hiragino Serif',serif">明朝</option>
-        <option value="'Shippori Mincho',serif">しっぽり明朝</option>
-        <option value="'Zen Maru Gothic',sans-serif">丸ゴシック</option>
+        <option value="'Hiragino Kaku Gothic ProN','Hiragino Sans',sans-serif">ヒラギノ角ゴシック</option>
+        <option value="'Hiragino Mincho ProN','Hiragino Serif',serif">ヒラギノ明朝</option>
+        <option value="'Hiragino Maru Gothic ProN','Hiragino Sans',sans-serif">ヒラギノ丸ゴシック</option>
+        <option value="'YuMincho','Yu Mincho','Hiragino Mincho ProN',serif">游明朝</option>
+        <option value="'YuGothic','Yu Gothic','Hiragino Kaku Gothic ProN',sans-serif">游ゴシック</option>
         <option value="monospace">等幅</option>
       </select>
     </label>
@@ -57,7 +62,7 @@
       <span class="swatches">
         <button class="swatch" data-text="#2b2b2b" style="background:#2b2b2b" aria-label="黒"></button>
         <button class="swatch" data-text="#1a1a1a" style="background:#1a1a1a" aria-label="濃い黒"></button>
-        <button class="swatch" data-text="#5a4632" style="background:#5a4632" aria-label="茶"></button>
+        <button class="swatch" data-text="#4f463c" style="background:#4f463c" aria-label="茶"></button>
         <button class="swatch" data-text="#e8e0d0" style="background:#e8e0d0" aria-label="明るい"></button>
       </span>
     </label>
@@ -65,11 +70,14 @@
   <div class="controls-row">
     <label>背景色
       <span class="swatches">
-        <button class="swatch" data-bg="#fdf6ec" style="background:#fdf6ec" aria-label="生成り"></button>
-        <button class="swatch" data-bg="#ffffff" style="background:#fff" aria-label="白"></button>
-        <button class="swatch" data-bg="#1e1e22" style="background:#1e1e22" aria-label="ダーク"></button>
-        <button class="swatch" data-bg="#e9f2e6" style="background:#e9f2e6" aria-label="緑"></button>
-        <button class="swatch" data-bg="#f7e8e8" style="background:#f7e8e8" aria-label="ピンク"></button>
+        <button class="swatch" data-bg="#ffffff" style="background:#ffffff" aria-label="白" title="白"></button>
+        <button class="swatch" data-bg="#fcf8ef" style="background:#fcf8ef" aria-label="淡いクリーム" title="淡いクリーム"></button>
+        <button class="swatch" data-bg="#f7ecd8" style="background:#f7ecd8" aria-label="クリーム" title="クリーム"></button>
+        <button class="swatch" data-bg="#efe0c4" style="background:#efe0c4" aria-label="濃いクリーム" title="濃いクリーム"></button>
+        <button class="swatch" data-bg="#efefef" style="background:#efefef" aria-label="ライトグレー" title="ライトグレー"></button>
+        <button class="swatch" data-bg="#d8d8dc" style="background:#d8d8dc" aria-label="ミディアムグレー" title="ミディアムグレー"></button>
+        <button class="swatch" data-bg="#2c2c30" style="background:#2c2c30" aria-label="ダークグレー" title="ダークグレー"></button>
+        <button class="swatch" data-bg="#18181b" style="background:#18181b" aria-label="ダーク" title="ダーク"></button>
       </span>
     </label>
   </div>
@@ -81,10 +89,10 @@
   <div class="controls-divider"></div>
   <div class="controls-section-title">プロキシ接続設定（Cloudflare Workers / 自宅 Mac 共通）</div>
   <label class="stack">プロキシ URL（Worker URL または Tailscale Serve URL）
-    <input type="url" id="proxyUrlInput" placeholder="デプロイした Worker の URL を入力" autocomplete="off">
+    <input type="url" id="proxyUrlInput" placeholder="プロキシの HTTPS URL を入力" autocomplete="off">
   </label>
   <label class="stack">認証トークン（X-Proxy-Token）
-    <input type="password" id="proxyTokenInput" placeholder="PROXY_TOKEN に設定した秘密文字列" autocomplete="off">
+    <input type="password" id="proxyTokenInput" placeholder="認証トークンを入力" autocomplete="off">
   </label>
   <div class="controls-row">
     <button class="btn primary small" id="saveProxyBtn" type="button">保存して接続テスト</button>

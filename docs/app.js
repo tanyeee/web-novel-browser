@@ -13,6 +13,7 @@ const STORAGE = {
   history: 'wnb:history',
   shioriPrefix: 'wnb:shiori:',
   fontSize: 'ebook:fontSize',
+  lineHeight: 'ebook:lineHeight',
   fontFamily: 'ebook:fontFamily',
   bg: 'ebook:bg',
   text: 'ebook:text',
@@ -26,8 +27,9 @@ const state = {
   proxyUrl: (localStorage.getItem(STORAGE.proxyUrl) || '').replace(/\/+$/, ''),
   proxyToken: localStorage.getItem(STORAGE.proxyToken) || '',
   fontSize: Number(localStorage.getItem(STORAGE.fontSize) || 18),
+  lineHeight: Number(localStorage.getItem(STORAGE.lineHeight) || 1.8),
   fontFamily: localStorage.getItem(STORAGE.fontFamily) || "'Hiragino Kaku Gothic ProN','Hiragino Sans',sans-serif",
-  bg: localStorage.getItem(STORAGE.bg) || '#fdf6ec',
+  bg: localStorage.getItem(STORAGE.bg) || '#fcf8ef',
   text: localStorage.getItem(STORAGE.text) || '#2b2b2b',
   vertical: localStorage.getItem(STORAGE.vertical) === '1',
 
@@ -149,6 +151,7 @@ function saveShiori(workId, data) {
 
 function savePrefs() {
   localStorage.setItem(STORAGE.fontSize, String(state.fontSize));
+  localStorage.setItem(STORAGE.lineHeight, String(state.lineHeight));
   localStorage.setItem(STORAGE.fontFamily, state.fontFamily);
   localStorage.setItem(STORAGE.bg, state.bg);
   localStorage.setItem(STORAGE.text, state.text);
@@ -198,17 +201,26 @@ function applyTheme() {
   }
 
   document.body.style.setProperty('--size', state.fontSize + 'px');
+  document.body.style.setProperty('--lh', String(state.lineHeight));
   document.body.style.setProperty('--font', state.fontFamily);
   document.body.classList.toggle('vertical', state.vertical && state.mode === 'read');
 
   document.getElementById('fontSize').value = state.fontSize;
   document.getElementById('fontSizeLabel').textContent = state.fontSize + 'px';
-  document.getElementById('fontFamily').value = state.fontFamily;
+  const lhInput = document.getElementById('lineHeight');
+  const lhLabel = document.getElementById('lineHeightLabel');
+  if (lhInput) lhInput.value = state.lineHeight;
+  if (lhLabel) lhLabel.textContent = state.lineHeight.toFixed(1);
+  const fontSelect = document.getElementById('fontFamily');
+  if (fontSelect) {
+    const matched = Array.from(fontSelect.options).some(o => o.value === state.fontFamily);
+    fontSelect.value = matched ? state.fontFamily : fontSelect.options[0].value;
+  }
   document.getElementById('orientationBtn').textContent = state.vertical ? '↔ 横書きにする' : '↕ 縦書きにする';
 
   document.getElementById('navReadBtn').disabled = !state.currentEpisode;
   document.getElementById('navTocBtn').disabled = !(state.currentWork || state.currentEpisode);
-  document.querySelectorAll('#modeNav button').forEach(b => {
+  document.querySelectorAll('#modeNav button[data-mode]').forEach(b => {
     b.classList.toggle('active', b.dataset.mode === state.mode);
   });
 }
@@ -252,7 +264,7 @@ async function testProxyConnection() {
 
 async function proxyFetch(targetUrl, { page = null, refresh = false } = {}) {
   if (!state.proxyUrl) {
-    throw new Error('プロキシ URL が未設定です。左下の歯車ボタンから設定してください。');
+    throw new Error('プロキシ URL が未設定です。目次の右にある歯車ボタンから設定してください。');
   }
   const params = new URLSearchParams({ url: targetUrl });
   if (page && page > 1) params.set('page', String(page));
@@ -636,7 +648,7 @@ function renderCardList(items, { showRemove = false } = {}) {
 }
 
 function renderHome(main) {
-  document.title = 'WebNovel — ホーム';
+  document.title = '小説リーダー — ホーム';
   const bookmarks = getBookmarks();
   const history = getHistory().filter(h => !bookmarks.some(b => b.workId === h.workId));
   document.getElementById('progressText').textContent = state.online
@@ -772,6 +784,7 @@ function renderToc(main) {
     <h2>${esc(work.title)}</h2>
     <div class="work-actions">
       ${shiori?.episodeUrl ? `<button class="btn primary" type="button" id="resumeBtn">🔖 続きから読む</button>` : ''}
+      ${work.episodes.length ? `<button class="btn" type="button" id="latestEpBtn">最新話を読む</button>` : ''}
       <button class="btn" type="button" id="bookmarkBtn">${bookmarked ? '★ ブックマーク済み' : '☆ ブックマーク'}</button>
       <button class="btn" type="button" id="refreshTocBtn" ${!state.online ? 'disabled' : ''}>↻ 目次を更新</button>
     </div>
@@ -783,6 +796,10 @@ function renderToc(main) {
 
   const resumeBtn = document.getElementById('resumeBtn');
   if (resumeBtn) resumeBtn.onclick = () => openUrl(shiori.episodeUrl, { restoreScroll: true });
+  const latestEpBtn = document.getElementById('latestEpBtn');
+  if (latestEpBtn && work.episodes.length) {
+    latestEpBtn.onclick = () => openUrl(work.episodes[work.episodes.length - 1].url);
+  }
 
   document.getElementById('bookmarkBtn').onclick = () => {
     toggleBookmark({
@@ -818,11 +835,16 @@ function renderToc(main) {
   });
 }
 
+const BLANK_LINE_RE = /^(?:<br\s*\/?>|\s|&nbsp;|&#160;|&#xa0;|\u3000)*$/i;
+
 function renderParagraphs(htmlList, plainList) {
   const list = (Array.isArray(htmlList) && htmlList.length) ? htmlList : (plainList || []).map(esc);
   return list.map(line => {
-    if (!line) return '<p class="spacer" aria-hidden="true"></p>';
-    return `<p class="indent">${line}</p>`;
+    const trimmed = String(line || '').trim();
+    if (!trimmed || BLANK_LINE_RE.test(trimmed)) {
+      return '<p class="spacer" aria-hidden="true"></p>';
+    }
+    return `<p class="indent">${trimmed}</p>`;
   }).join('');
 }
 
@@ -940,15 +962,7 @@ function render() {
 // Event Wiring
 // ---------------------------------------------------------------------------
 
-document.getElementById('brandTitle').onclick = async () => {
-  state.mode = 'home';
-  state.error = '';
-  await refreshCacheStats();
-  render();
-  window.scrollTo(0, 0);
-};
-
-document.querySelectorAll('#modeNav button').forEach(btn => {
+document.querySelectorAll('#modeNav button[data-mode]').forEach(btn => {
   btn.onclick = async () => {
     const mode = btn.dataset.mode;
     if (mode === 'toc' && !state.currentWork && state.currentEpisode) {
@@ -965,6 +979,11 @@ document.querySelectorAll('#modeNav button').forEach(btn => {
 
 document.getElementById('fontSize').oninput = e => {
   state.fontSize = Number(e.target.value);
+  savePrefs();
+  applyTheme();
+};
+document.getElementById('lineHeight').oninput = e => {
+  state.lineHeight = Number(e.target.value);
   savePrefs();
   applyTheme();
 };
@@ -985,18 +1004,27 @@ document.getElementById('orientationBtn').onclick = () => {
   applyTheme();
 };
 document.getElementById('resetBtn').onclick = () => {
-  [STORAGE.fontSize, STORAGE.fontFamily, STORAGE.bg, STORAGE.text, STORAGE.vertical].forEach(k => localStorage.removeItem(k));
+  [STORAGE.fontSize, STORAGE.lineHeight, STORAGE.fontFamily, STORAGE.bg, STORAGE.text, STORAGE.vertical].forEach(k => localStorage.removeItem(k));
   state.fontSize = 18;
+  state.lineHeight = 1.8;
   state.fontFamily = "'Hiragino Kaku Gothic ProN','Hiragino Sans',sans-serif";
-  state.bg = '#fdf6ec';
+  state.bg = '#fcf8ef';
   state.text = '#2b2b2b';
   state.vertical = false;
   applyTheme();
 };
 
-document.getElementById('settingsToggle').addEventListener('click', () => {
-  const c = document.getElementById('controls');
-  c.hidden = !c.hidden;
+const settingsToggle = document.getElementById('settingsToggle');
+const controlsPanel = document.getElementById('controls');
+settingsToggle.addEventListener('click', e => {
+  e.stopPropagation();
+  controlsPanel.hidden = !controlsPanel.hidden;
+});
+controlsPanel.addEventListener('click', e => {
+  e.stopPropagation();
+});
+document.addEventListener('click', () => {
+  if (!controlsPanel.hidden) controlsPanel.hidden = true;
 });
 
 const proxyUrlInput = document.getElementById('proxyUrlInput');
@@ -1036,8 +1064,12 @@ let scrollSaveTimer = null;
 window.addEventListener('scroll', () => {
   const y = window.scrollY;
   const h = document.getElementById('appHeader');
-  if (y > lastY && y > 80) h.classList.add('hidden');
-  else if (y < lastY || y < 10) h.classList.remove('hidden');
+  if (y > lastY && y > 80) {
+    h.classList.add('hidden');
+    if (!controlsPanel.hidden) controlsPanel.hidden = true;
+  } else if (y < lastY || y < 10) {
+    h.classList.remove('hidden');
+  }
   lastY = y;
 
   if (state.mode === 'read' && state.currentEpisode) {

@@ -315,7 +315,8 @@ function extractParagraphsFromHtml(containerHtml) {
           .replace(/<[^>]+>/g, '')
       ).replace(/[\r\n]+$/, '');
 
-      if (!safe && !txt.trim()) {
+      const isBlank = !txt.trim() && (!safe || /^(?:<br>\s*)+$/i.test(safe));
+      if (isBlank) {
         if (safeHtml.length > 0 && safeHtml[safeHtml.length - 1] !== '') {
           safeHtml.push('');
           plain.push('');
