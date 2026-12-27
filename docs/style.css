@@ -598,6 +598,11 @@ body.dark .swatch {
 /* Vertical writing mode (applied only in reading view) */
 body.vertical {
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+body.vertical .controls {
+  touch-action: pan-y;
 }
 body.vertical header {
   position: fixed;
@@ -612,11 +617,13 @@ body.vertical header {
   width: var(--v-page-w, 100%);
   height: 100dvh;
   margin: 0 auto;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
   padding: calc(64px + env(safe-area-inset-top, 0px)) 0 calc(22px + env(safe-area-inset-bottom, 0px));
-  -webkit-overflow-scrolling: touch;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
   scrollbar-width: none;
 }
 .vertical main::-webkit-scrollbar {

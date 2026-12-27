@@ -32,6 +32,7 @@ const state = {
   bg: localStorage.getItem(STORAGE.bg) || '#fcf8ef',
   text: localStorage.getItem(STORAGE.text) || '#2b2b2b',
   vertical: localStorage.getItem(STORAGE.vertical) === '1',
+  verticalPage: 0,
 
   currentWork: null,
   currentEpisode: null,
@@ -272,6 +273,12 @@ function updateVerticalGrid() {
       el.style.width = snappedW + 'px';
     }
   });
+
+  const maxOffset = Math.max(0, mainEl.scrollWidth - pageW);
+  const maxPage = pageW ? Math.ceil(maxOffset / pageW) : 0;
+  state.verticalPage = Math.max(0, Math.min(maxPage, state.verticalPage || 0));
+  const targetOffset = Math.min(maxOffset, state.verticalPage * pageW);
+  mainEl.scrollTo({ left: -targetOffset, behavior: 'auto' });
 }
 
 // ---------------------------------------------------------------------------
@@ -604,6 +611,7 @@ async function applyEpisodeData(data, { restoreScroll = false, fromCache = false
   render();
 
   if (state.vertical) {
+    state.verticalPage = 0;
     const mainEl = document.getElementById('main');
     if (mainEl) mainEl.scrollLeft = 0;
     window.scrollTo(0, 0);
@@ -1237,12 +1245,12 @@ function turnVerticalPage(direction) {
   const pageW = mainEl.clientWidth;
   if (!pageW) return;
   const maxOffset = Math.max(0, mainEl.scrollWidth - pageW);
-  const curOffset = Math.abs(mainEl.scrollLeft);
-  const curPage = Math.round(curOffset / pageW);
   const maxPage = Math.ceil(maxOffset / pageW);
+  const curPage = Math.max(0, Math.min(maxPage, state.verticalPage || 0));
   const nextPage = direction === 'next'
     ? Math.min(maxPage, curPage + 1)
     : Math.max(0, curPage - 1);
+  state.verticalPage = nextPage;
   const targetOffset = Math.min(maxOffset, nextPage * pageW);
   mainEl.scrollTo({
     left: -targetOffset,
@@ -1258,11 +1266,23 @@ window.addEventListener('resize', () => {
 
 let tapStart = null;
 const mainContainer = document.getElementById('main');
+mainContainer.addEventListener('touchmove', e => {
+  if (state.vertical && state.mode === 'read' && controlsPanel.hidden) {
+    e.preventDefault();
+  }
+}, { passive: false });
+
 mainContainer.addEventListener('pointerdown', e => {
   if (!state.vertical || state.mode !== 'read') return;
+  if (!controlsPanel.hidden) return;
   if (e.button && e.button !== 0) return;
+  if (e.target.closest('a, button, input, select, textarea, label, summary, details, .controls, header')) return;
   tapStart = { x: e.clientX, y: e.clientY, time: Date.now() };
 }, { passive: true });
+
+mainContainer.addEventListener('pointercancel', () => {
+  tapStart = null;
+});
 
 mainContainer.addEventListener('pointerup', e => {
   if (!tapStart || !state.vertical || state.mode !== 'read') {
@@ -1275,20 +1295,31 @@ mainContainer.addEventListener('pointerup', e => {
   tapStart = null;
 
   if (!controlsPanel.hidden) return;
-  if (Math.hypot(dx, dy) > 12 || dt > 500) return;
   if (e.target.closest('a, button, input, select, textarea, label, summary, details, .controls, header')) return;
-  if (window.getSelection && window.getSelection().toString().trim()) return;
 
-  const ratio = e.clientX / window.innerWidth;
   const headerEl = document.getElementById('appHeader');
-  if (ratio < 0.35) {
-    turnVerticalPage('next');
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+
+  // Deliberate horizontal swipe -> page turn (Kindle right-bound feel: left-to-right = next, right-to-left = prev)
+  if (absX >= 48 && absX > absY * 1.4 && dt <= 800) {
+    turnVerticalPage(dx > 0 ? 'next' : 'prev');
     if (headerEl) headerEl.classList.add('hidden');
-  } else if (ratio > 0.65) {
-    turnVerticalPage('prev');
-    if (headerEl) headerEl.classList.add('hidden');
-  } else if (headerEl) {
-    headerEl.classList.toggle('hidden');
+    return;
+  }
+
+  // Tap -> left 35% next, right 35% prev, center 30% toggle header
+  if (Math.hypot(dx, dy) <= 12 && dt <= 450) {
+    const ratio = e.clientX / window.innerWidth;
+    if (ratio < 0.35) {
+      turnVerticalPage('next');
+      if (headerEl) headerEl.classList.add('hidden');
+    } else if (ratio > 0.65) {
+      turnVerticalPage('prev');
+      if (headerEl) headerEl.classList.add('hidden');
+    } else if (headerEl) {
+      headerEl.classList.toggle('hidden');
+    }
   }
 });
 
