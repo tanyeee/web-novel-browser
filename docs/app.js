@@ -1002,6 +1002,30 @@ function renderParagraphs(htmlList, plainList) {
   }).join('');
 }
 
+function getAdjacentEpisodeUrl(ep, direction) {
+  if (!ep) return null;
+  const direct = direction === 'prev' ? ep.prevUrl : ep.nextUrl;
+  if (direct) return direct;
+
+  if (state.currentWork && state.currentWork.workId === ep.workId && Array.isArray(state.currentWork.episodes)) {
+    const idx = state.currentWork.episodes.findIndex(e => e.url === ep.episodeUrl);
+    if (idx >= 0) {
+      const target = direction === 'prev'
+        ? state.currentWork.episodes[idx - 1]
+        : state.currentWork.episodes[idx + 1];
+      if (target && target.url) return target.url;
+    }
+  }
+
+  if (direction === 'prev' && ep.episodeNumber && ep.episodeNumber > 1 && ep.workUrl) {
+    const base = ep.workUrl.replace(/\/+$/, '');
+    if (ep.site === 'syosetu' || ep.site === 'nocturne') {
+      return `${base}/${ep.episodeNumber - 1}/`;
+    }
+  }
+  return null;
+}
+
 function renderRead(main) {
   const ep = state.currentEpisode;
   if (!ep) {
@@ -1030,6 +1054,8 @@ function renderRead(main) {
     ? `<aside class="ep-note">${renderParagraphs(ep.afterwordHtml, ep.afterword)}</aside>`
     : '';
   const statusHtml = [renderOfflineBanner(), state.error ? `<div class="error-box">${esc(state.error)}</div>` : '', state.loading ? '<p class="loading">読み込み中…</p>' : ''].filter(Boolean).join('');
+  const prevUrl = getAdjacentEpisodeUrl(ep, 'prev');
+  const nextUrl = getAdjacentEpisodeUrl(ep, 'next');
 
   main.innerHTML = `
     ${statusHtml ? `<div class="ep-status">${statusHtml}</div>` : ''}
@@ -1041,9 +1067,9 @@ function renderRead(main) {
     </article>
     <div class="vertical-end-pad" aria-hidden="true"></div>
     <nav class="pager" aria-label="前後話ナビゲーション">
-      ${ep.prevUrl ? `<a href="#" id="prevEpBtn">← 前の話</a>` : '<span>← 最初の話</span>'}
+      ${prevUrl ? `<a href="#" id="prevEpBtn">← 前の話</a>` : '<span>← 最初の話</span>'}
       <a href="#" id="pagerTocBtn">📚 目次</a>
-      ${ep.nextUrl ? `<a href="#" id="nextEpBtn">次の話 →</a>` : '<span>最新話です</span>'}
+      ${nextUrl ? `<a href="#" id="nextEpBtn">次の話 →</a>` : '<span>最新話です</span>'}
     </nav>
   `;
 
@@ -1059,9 +1085,9 @@ function renderRead(main) {
   };
 
   const prevBtn = document.getElementById('prevEpBtn');
-  if (prevBtn) prevBtn.onclick = ev => { ev.preventDefault(); openUrl(ep.prevUrl); };
+  if (prevBtn) prevBtn.onclick = ev => { ev.preventDefault(); openUrl(prevUrl); };
   const nextBtn = document.getElementById('nextEpBtn');
-  if (nextBtn) nextBtn.onclick = ev => { ev.preventDefault(); openUrl(ep.nextUrl); };
+  if (nextBtn) nextBtn.onclick = ev => { ev.preventDefault(); openUrl(nextUrl); };
 
   updateVerticalGrid();
 }
@@ -1228,14 +1254,16 @@ function turnVerticalPage(direction) {
   const curPage = Math.max(0, Math.min(maxPage, state.verticalPage || 0));
 
   if (direction === 'next' && curPage >= maxPage) {
-    if (state.currentEpisode?.nextUrl) {
-      openUrl(state.currentEpisode.nextUrl);
+    const nextUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'next');
+    if (nextUrl) {
+      openUrl(nextUrl);
     }
     return;
   }
   if (direction === 'prev' && curPage <= 0) {
-    if (state.currentEpisode?.prevUrl) {
-      openUrl(state.currentEpisode.prevUrl, { startAtEnd: true });
+    const prevUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'prev');
+    if (prevUrl) {
+      openUrl(prevUrl, { startAtEnd: true });
     }
     return;
   }
@@ -1289,10 +1317,12 @@ window.addEventListener('touchend', e => {
   const dt = Date.now() - start.time;
   if (dt > 900 || Math.abs(dy) < 70 || Math.abs(dy) <= Math.abs(dx) * 1.5) return;
 
-  if (start.atBottom && dy < 0 && state.currentEpisode?.nextUrl) {
-    openUrl(state.currentEpisode.nextUrl);
-  } else if (start.atTop && dy > 0 && state.currentEpisode?.prevUrl) {
-    openUrl(state.currentEpisode.prevUrl, { startAtEnd: true });
+  if (start.atBottom && dy < 0) {
+    const nextUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'next');
+    if (nextUrl) openUrl(nextUrl);
+  } else if (start.atTop && dy > 0) {
+    const prevUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'prev');
+    if (prevUrl) openUrl(prevUrl, { startAtEnd: true });
   }
 }, { passive: true });
 
@@ -1374,10 +1404,12 @@ window.addEventListener('keydown', e => {
     }
     return;
   }
-  if (e.key === 'ArrowLeft' && state.currentEpisode.prevUrl) {
-    openUrl(state.currentEpisode.prevUrl);
-  } else if (e.key === 'ArrowRight' && state.currentEpisode.nextUrl) {
-    openUrl(state.currentEpisode.nextUrl);
+  const prevUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'prev');
+  const nextUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'next');
+  if (e.key === 'ArrowLeft' && prevUrl) {
+    openUrl(prevUrl);
+  } else if (e.key === 'ArrowRight' && nextUrl) {
+    openUrl(nextUrl);
   }
 });
 

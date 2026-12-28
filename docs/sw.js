@@ -1,10 +1,10 @@
-const CACHE_NAME = 'wnb-shell-v15';
+const CACHE_NAME = 'wnb-shell-v16';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css?v=15',
-  './offline-db.js?v=15',
-  './app.js?v=15',
+  './style.css?v=16',
+  './offline-db.js?v=16',
+  './app.js?v=16',
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './icon-192.png',

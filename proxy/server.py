@@ -516,7 +516,7 @@ def parse_syosetu_episode(
     # Prev / Next URLs
     prev_url = None
     next_url = None
-    prev_el = soup.select_one("a.c-pager__item--prev")
+    prev_el = soup.select_one("a.c-pager__item--before, a.c-pager__item--prev")
     next_el = soup.select_one("a.c-pager__item--next")
     if prev_el and prev_el.get("href"):
         prev_url = urllib.parse.urljoin(base_origin, prev_el["href"])
@@ -534,6 +534,9 @@ def parse_syosetu_episode(
                 prev_url = urllib.parse.urljoin(base_origin, href)
             elif "次へ" in txt and not next_url:
                 next_url = urllib.parse.urljoin(base_origin, href)
+
+    if not prev_url and ep_num and ep_num > 1:
+        prev_url = f"{base_origin}/{ncode}/{ep_num - 1}/"
 
     return {
         "type": "episode",
