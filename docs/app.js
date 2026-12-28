@@ -581,7 +581,38 @@ async function applyWorkData(data) {
   window.scrollTo(0, 0);
 }
 
-async function applyEpisodeData(data, { restoreScroll = false, fromCache = false, startAtEnd = false } = {}) {
+let epToastHideTimer = null;
+let epToastFadeTimer = null;
+function showEpisodeToast(label) {
+  const toast = document.getElementById('epToast');
+  if (!toast || !label) return;
+  clearTimeout(epToastHideTimer);
+  clearTimeout(epToastFadeTimer);
+  toast.textContent = label;
+  toast.hidden = false;
+  toast.classList.remove('show');
+  void toast.offsetWidth;
+  toast.classList.add('show');
+  epToastHideTimer = setTimeout(() => {
+    toast.classList.remove('show');
+    epToastFadeTimer = setTimeout(() => { toast.hidden = true; }, 240);
+  }, 1100);
+}
+
+function triggerEpisodeTransition(direction) {
+  if (!direction) return;
+  const article = document.querySelector('#main article');
+  if (!article) return;
+  const cls = state.vertical
+    ? (direction === 'next' ? 'ep-enter-next-v' : 'ep-enter-prev-v')
+    : (direction === 'next' ? 'ep-enter-next-h' : 'ep-enter-prev-h');
+  article.classList.remove('ep-enter-next-v', 'ep-enter-prev-v', 'ep-enter-next-h', 'ep-enter-prev-h');
+  void article.offsetWidth;
+  article.classList.add(cls);
+  article.addEventListener('animationend', () => article.classList.remove(cls), { once: true });
+}
+
+async function applyEpisodeData(data, { restoreScroll = false, fromCache = false, startAtEnd = false, transition = null } = {}) {
   state.currentEpisode = data;
   state.currentEpisodeFromCache = fromCache;
   state.mode = 'read';
@@ -635,13 +666,19 @@ async function applyEpisodeData(data, { restoreScroll = false, fromCache = false
     window.scrollTo(0, 0);
   }
 
+  if (transition) {
+    triggerEpisodeTransition(transition);
+    const pillText = document.getElementById('progressText')?.textContent || data.episodeTitle;
+    showEpisodeToast(pillText);
+  }
+
   // Silently prefetch next episode for smooth reading
   if (data.nextUrl) {
     prefetchNextEpisode(data.nextUrl);
   }
 }
 
-async function openUrl(rawUrl, { refresh = false, restoreScroll = false, startAtEnd = false, workIdHint = null } = {}) {
+async function openUrl(rawUrl, { refresh = false, restoreScroll = false, startAtEnd = false, transition = null, workIdHint = null } = {}) {
   const url = String(rawUrl || '').trim();
   if (!url) return;
 
@@ -651,7 +688,7 @@ async function openUrl(rawUrl, { refresh = false, restoreScroll = false, startAt
   if (!refresh && window.OfflineDB) {
     const cachedEp = await window.OfflineDB.getEpisode(url);
     if (cachedEp) {
-      await applyEpisodeData(cachedEp, { restoreScroll, fromCache: true, startAtEnd });
+      await applyEpisodeData(cachedEp, { restoreScroll, fromCache: true, startAtEnd, transition });
       return;
     }
     // If offline, try cached work TOC directly
@@ -683,7 +720,7 @@ async function openUrl(rawUrl, { refresh = false, restoreScroll = false, startAt
       if (window.OfflineDB) {
         await window.OfflineDB.saveEpisode(data);
       }
-      await applyEpisodeData(data, { restoreScroll, fromCache: false, startAtEnd });
+      await applyEpisodeData(data, { restoreScroll, fromCache: false, startAtEnd, transition });
       return;
     }
   } catch (err) {
@@ -1085,9 +1122,9 @@ function renderRead(main) {
   };
 
   const prevBtn = document.getElementById('prevEpBtn');
-  if (prevBtn) prevBtn.onclick = ev => { ev.preventDefault(); openUrl(prevUrl); };
+  if (prevBtn) prevBtn.onclick = ev => { ev.preventDefault(); openUrl(prevUrl, { transition: 'prev' }); };
   const nextBtn = document.getElementById('nextEpBtn');
-  if (nextBtn) nextBtn.onclick = ev => { ev.preventDefault(); openUrl(nextUrl); };
+  if (nextBtn) nextBtn.onclick = ev => { ev.preventDefault(); openUrl(nextUrl, { transition: 'next' }); };
 
   updateVerticalGrid();
 }
@@ -1256,14 +1293,14 @@ function turnVerticalPage(direction) {
   if (direction === 'next' && curPage >= maxPage) {
     const nextUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'next');
     if (nextUrl) {
-      openUrl(nextUrl);
+      openUrl(nextUrl, { transition: 'next' });
     }
     return;
   }
   if (direction === 'prev' && curPage <= 0) {
     const prevUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'prev');
     if (prevUrl) {
-      openUrl(prevUrl, { startAtEnd: true });
+      openUrl(prevUrl, { startAtEnd: true, transition: 'prev' });
     }
     return;
   }
@@ -1319,10 +1356,10 @@ window.addEventListener('touchend', e => {
 
   if (start.atBottom && dy < 0) {
     const nextUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'next');
-    if (nextUrl) openUrl(nextUrl);
+    if (nextUrl) openUrl(nextUrl, { transition: 'next' });
   } else if (start.atTop && dy > 0) {
     const prevUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'prev');
-    if (prevUrl) openUrl(prevUrl, { startAtEnd: true });
+    if (prevUrl) openUrl(prevUrl, { startAtEnd: true, transition: 'prev' });
   }
 }, { passive: true });
 
@@ -1407,9 +1444,9 @@ window.addEventListener('keydown', e => {
   const prevUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'prev');
   const nextUrl = getAdjacentEpisodeUrl(state.currentEpisode, 'next');
   if (e.key === 'ArrowLeft' && prevUrl) {
-    openUrl(prevUrl);
+    openUrl(prevUrl, { transition: 'prev' });
   } else if (e.key === 'ArrowRight' && nextUrl) {
-    openUrl(nextUrl);
+    openUrl(nextUrl, { transition: 'next' });
   }
 });
 

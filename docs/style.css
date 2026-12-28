@@ -640,7 +640,7 @@ body.vertical header {
 .vertical article h2 {
   font-size: calc(var(--size, 18px) * 1.15);
   line-height: var(--v-line-px, 32px);
-  margin: 0 0 0 var(--v-line-px, 32px);
+  margin: 0 var(--v-line-px, 32px) 0 var(--v-line-px, 32px);
   padding: 0;
 }
 .vertical article p {
@@ -680,6 +680,65 @@ body.vertical header {
   width: 0;
 }
 .vertical .pager {
+  display: none;
+}
+
+/* Episode transition animations (same direction as page turn + subtle fade) */
+@keyframes epSlideFromLeft {
+  from { opacity: .25; transform: translateX(-34px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes epSlideFromRight {
+  from { opacity: .25; transform: translateX(34px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes epSlideFromBottom {
+  from { opacity: .25; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes epSlideFromTop {
+  from { opacity: .25; transform: translateY(-28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+article.ep-enter-next-v {
+  animation: epSlideFromLeft .24s cubic-bezier(.22, .8, .28, 1);
+}
+article.ep-enter-prev-v {
+  animation: epSlideFromRight .24s cubic-bezier(.22, .8, .28, 1);
+}
+article.ep-enter-next-h {
+  animation: epSlideFromBottom .24s cubic-bezier(.22, .8, .28, 1);
+}
+article.ep-enter-prev-h {
+  animation: epSlideFromTop .24s cubic-bezier(.22, .8, .28, 1);
+}
+
+/* Brief episode-number pill on chapter change */
+.ep-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(8px);
+  z-index: 25;
+  pointer-events: none;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--accent-border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity .22s ease, transform .22s ease;
+}
+.ep-toast.show {
+  opacity: .92;
+  transform: translateX(-50%) translateY(0);
+}
+.ep-toast[hidden] {
   display: none;
 }
 
