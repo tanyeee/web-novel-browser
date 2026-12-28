@@ -629,19 +629,10 @@ body.vertical header {
 .vertical main::-webkit-scrollbar {
   display: none;
 }
-.vertical .ep-top-meta {
+.vertical .ep-status {
   box-sizing: border-box;
   margin: 0;
   padding: 0 0 0 12px;
-}
-.vertical .ep-top-meta .meta {
-  margin: 0 0 0 12px;
-}
-.vertical .ep-top-meta .work-actions {
-  margin: 0 0 0 12px;
-}
-.vertical .ep-top-meta .progress {
-  display: none;
 }
 .vertical article {
   line-height: var(--v-line-px, 32px);
@@ -679,10 +670,17 @@ body.vertical header {
   line-height: var(--v-line-px, 32px);
   margin: 0;
 }
+.vertical-end-pad {
+  display: none;
+}
+.vertical .vertical-end-pad {
+  display: block;
+  flex-shrink: 0;
+  height: 100%;
+  width: 0;
+}
 .vertical .pager {
-  box-sizing: border-box;
-  flex-direction: row;
-  margin: 0 var(--v-line-px, 32px) 0 0;
+  display: none;
 }
 
 .progress {

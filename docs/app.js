@@ -33,6 +33,7 @@ const state = {
   text: localStorage.getItem(STORAGE.text) || '#2b2b2b',
   vertical: localStorage.getItem(STORAGE.vertical) === '1',
   verticalPage: 0,
+  verticalMaxPage: 0,
 
   currentWork: null,
   currentEpisode: null,
@@ -248,7 +249,7 @@ function applyTheme() {
   updateVerticalGrid();
 }
 
-function updateVerticalGrid() {
+function updateVerticalGrid({ jumpToEnd = false } = {}) {
   const linePx = Math.max(18, Math.round(state.fontSize * state.lineHeight));
   const vw = window.innerWidth || document.documentElement.clientWidth || 390;
   const minSideMargin = vw <= 480 ? 12 : 20;
@@ -263,22 +264,34 @@ function updateVerticalGrid() {
   const mainEl = document.getElementById('main');
   if (!mainEl) return;
 
-  ['.ep-top-meta', '.pager'].forEach(sel => {
-    const el = mainEl.querySelector(sel);
-    if (!el) return;
-    el.style.width = 'auto';
-    const naturalW = Math.ceil(el.getBoundingClientRect().width);
+  const statusEl = mainEl.querySelector('.ep-status');
+  if (statusEl) {
+    statusEl.style.width = 'auto';
+    const naturalW = Math.ceil(statusEl.getBoundingClientRect().width);
     if (naturalW > 0) {
-      const snappedW = Math.max(linePx, Math.ceil((naturalW + 2) / linePx) * linePx);
-      el.style.width = snappedW + 'px';
+      statusEl.style.width = (Math.ceil((naturalW + 2) / linePx) * linePx) + 'px';
     }
-  });
+  }
 
-  const maxOffset = Math.max(0, mainEl.scrollWidth - pageW);
-  const maxPage = pageW ? Math.ceil(maxOffset / pageW) : 0;
-  state.verticalPage = Math.max(0, Math.min(maxPage, state.verticalPage || 0));
-  const targetOffset = Math.min(maxOffset, state.verticalPage * pageW);
-  mainEl.scrollTo({ left: -targetOffset, behavior: 'auto' });
+  const endPad = mainEl.querySelector('.vertical-end-pad');
+  if (endPad) endPad.style.width = '0px';
+
+  const contentW = Math.ceil(mainEl.scrollWidth);
+  const rem = contentW % pageW;
+  const padW = rem === 0 ? 0 : (pageW - rem);
+  if (endPad) endPad.style.width = padW + 'px';
+
+  const totalW = Math.ceil(mainEl.scrollWidth);
+  const totalPages = Math.max(1, Math.round(totalW / pageW));
+  const maxPage = totalPages - 1;
+  state.verticalMaxPage = maxPage;
+
+  if (jumpToEnd) {
+    state.verticalPage = maxPage;
+  } else {
+    state.verticalPage = Math.max(0, Math.min(maxPage, state.verticalPage || 0));
+  }
+  mainEl.scrollTo({ left: -(state.verticalPage * pageW), behavior: 'auto' });
 }
 
 // ---------------------------------------------------------------------------
@@ -568,7 +581,7 @@ async function applyWorkData(data) {
   window.scrollTo(0, 0);
 }
 
-async function applyEpisodeData(data, { restoreScroll = false, fromCache = false } = {}) {
+async function applyEpisodeData(data, { restoreScroll = false, fromCache = false, startAtEnd = false } = {}) {
   state.currentEpisode = data;
   state.currentEpisodeFromCache = fromCache;
   state.mode = 'read';
@@ -586,7 +599,7 @@ async function applyEpisodeData(data, { restoreScroll = false, fromCache = false
   }
 
   const prevShiori = getShiori(data.workId);
-  const savedScrollY = (restoreScroll && prevShiori && prevShiori.episodeUrl === data.episodeUrl)
+  const savedScrollY = (restoreScroll && !startAtEnd && prevShiori && prevShiori.episodeUrl === data.episodeUrl)
     ? (prevShiori.scrollY || 0)
     : 0;
 
@@ -608,13 +621,14 @@ async function applyEpisodeData(data, { restoreScroll = false, fromCache = false
 
   await refreshCacheStats();
   state.loading = false;
+  state.verticalPage = 0;
   render();
 
   if (state.vertical) {
-    state.verticalPage = 0;
-    const mainEl = document.getElementById('main');
-    if (mainEl) mainEl.scrollLeft = 0;
+    updateVerticalGrid({ jumpToEnd: startAtEnd });
     window.scrollTo(0, 0);
+  } else if (startAtEnd) {
+    requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
   } else if (savedScrollY > 0) {
     requestAnimationFrame(() => window.scrollTo(0, savedScrollY));
   } else {
@@ -627,7 +641,7 @@ async function applyEpisodeData(data, { restoreScroll = false, fromCache = false
   }
 }
 
-async function openUrl(rawUrl, { refresh = false, restoreScroll = false, workIdHint = null } = {}) {
+async function openUrl(rawUrl, { refresh = false, restoreScroll = false, startAtEnd = false, workIdHint = null } = {}) {
   const url = String(rawUrl || '').trim();
   if (!url) return;
 
@@ -637,7 +651,7 @@ async function openUrl(rawUrl, { refresh = false, restoreScroll = false, workIdH
   if (!refresh && window.OfflineDB) {
     const cachedEp = await window.OfflineDB.getEpisode(url);
     if (cachedEp) {
-      await applyEpisodeData(cachedEp, { restoreScroll, fromCache: true });
+      await applyEpisodeData(cachedEp, { restoreScroll, fromCache: true, startAtEnd });
       return;
     }
     // If offline, try cached work TOC directly
@@ -669,7 +683,7 @@ async function openUrl(rawUrl, { refresh = false, restoreScroll = false, workIdH
       if (window.OfflineDB) {
         await window.OfflineDB.saveEpisode(data);
       }
-      await applyEpisodeData(data, { restoreScroll, fromCache: false });
+      await applyEpisodeData(data, { restoreScroll, fromCache: false, startAtEnd });
       return;
     }
   } catch (err) {
@@ -997,14 +1011,11 @@ function renderRead(main) {
   }
 
   document.title = `${ep.episodeTitle} — ${ep.workTitle}`;
-  const bookmarked = isBookmarked(ep.workId);
 
-  let progressPct = 0;
   let progressLabel = SITE_LABELS[ep.site] || ep.site;
   if (state.currentWork && state.currentWork.workId === ep.workId && state.currentWork.episodes.length) {
     const idx = state.currentWork.episodes.findIndex(e => e.url === ep.episodeUrl);
     if (idx >= 0) {
-      progressPct = Math.round((idx + 1) / state.currentWork.episodes.length * 100);
       progressLabel = `${idx + 1}/${state.currentWork.episodes.length}話`;
     }
   } else if (ep.episodeNumber) {
@@ -1018,31 +1029,17 @@ function renderRead(main) {
   const afterwordHtml = (ep.afterwordHtml?.length || ep.afterword?.length)
     ? `<aside class="ep-note">${renderParagraphs(ep.afterwordHtml, ep.afterword)}</aside>`
     : '';
+  const statusHtml = [renderOfflineBanner(), state.error ? `<div class="error-box">${esc(state.error)}</div>` : '', state.loading ? '<p class="loading">読み込み中…</p>' : ''].filter(Boolean).join('');
 
   main.innerHTML = `
-    <div class="ep-top-meta">
-      ${renderOfflineBanner()}
-      ${state.error ? `<div class="error-box">${esc(state.error)}</div>` : ''}
-      ${state.loading ? '<p class="loading">読み込み中…</p>' : ''}
-      <p class="meta">
-        <a href="#" id="workLink">${esc(ep.workTitle)}</a>
-        ${ep.author ? `<br>著：${esc(ep.author)}` : ''}
-        ${ep.chapterTitle ? `<br>${esc(ep.chapterTitle)}` : ''}
-        <br><a href="${esc(safeHttpUrl(ep.episodeUrl))}" target="_blank" rel="noopener noreferrer">元ページ ↗</a>
-      </p>
-      <div class="work-actions">
-        <button class="btn small" type="button" id="readTocBtn">📚 目次</button>
-        <button class="btn small" type="button" id="readBookmarkBtn">${bookmarked ? '★ ブックマーク済み' : '☆ ブックマーク'}</button>
-        <button class="btn small" type="button" id="reloadEpBtn" ${!state.online ? 'disabled' : ''}>↻ 再取得</button>
-      </div>
-      ${progressPct > 0 ? `<div class="progress"><i style="width:${progressPct}%"></i></div>` : ''}
-    </div>
+    ${statusHtml ? `<div class="ep-status">${statusHtml}</div>` : ''}
     <article>
       <h2>${esc(ep.episodeTitle)}</h2>
       ${prefaceHtml}
       ${renderParagraphs(ep.bodyHtml, ep.body)}
       ${afterwordHtml}
     </article>
+    <div class="vertical-end-pad" aria-hidden="true"></div>
     <nav class="pager" aria-label="前後話ナビゲーション">
       ${ep.prevUrl ? `<a href="#" id="prevEpBtn">← 前の話</a>` : '<span>← 最初の話</span>'}
       <a href="#" id="pagerTocBtn">📚 目次</a>
@@ -1050,7 +1047,7 @@ function renderRead(main) {
     </nav>
   `;
 
-  const goToc = ev => {
+  document.getElementById('pagerTocBtn').onclick = ev => {
     ev.preventDefault();
     if (state.currentWork && state.currentWork.workId === ep.workId) {
       state.mode = 'toc';
@@ -1060,24 +1057,6 @@ function renderRead(main) {
       openUrl(ep.workUrl, { workIdHint: ep.workId });
     }
   };
-
-  document.getElementById('workLink').onclick = goToc;
-  document.getElementById('readTocBtn').onclick = goToc;
-  document.getElementById('pagerTocBtn').onclick = goToc;
-
-  document.getElementById('readBookmarkBtn').onclick = () => {
-    toggleBookmark({
-      workId: ep.workId,
-      site: ep.site,
-      workUrl: ep.workUrl,
-      title: ep.workTitle,
-      author: ep.author,
-      totalEpisodes: state.currentWork?.workId === ep.workId ? state.currentWork.episodes.length : 0
-    });
-    render();
-  };
-
-  document.getElementById('reloadEpBtn').onclick = () => openUrl(ep.episodeUrl, { refresh: true });
 
   const prevBtn = document.getElementById('prevEpBtn');
   if (prevBtn) prevBtn.onclick = ev => { ev.preventDefault(); openUrl(ep.prevUrl); };
@@ -1240,23 +1219,82 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 
 function turnVerticalPage(direction) {
+  if (state.loading) return;
   const mainEl = document.getElementById('main');
   if (!mainEl) return;
   const pageW = mainEl.clientWidth;
   if (!pageW) return;
-  const maxOffset = Math.max(0, mainEl.scrollWidth - pageW);
-  const maxPage = Math.ceil(maxOffset / pageW);
+  const maxPage = Math.max(0, state.verticalMaxPage || 0);
   const curPage = Math.max(0, Math.min(maxPage, state.verticalPage || 0));
-  const nextPage = direction === 'next'
-    ? Math.min(maxPage, curPage + 1)
-    : Math.max(0, curPage - 1);
+
+  if (direction === 'next' && curPage >= maxPage) {
+    if (state.currentEpisode?.nextUrl) {
+      openUrl(state.currentEpisode.nextUrl);
+    }
+    return;
+  }
+  if (direction === 'prev' && curPage <= 0) {
+    if (state.currentEpisode?.prevUrl) {
+      openUrl(state.currentEpisode.prevUrl, { startAtEnd: true });
+    }
+    return;
+  }
+
+  const nextPage = direction === 'next' ? curPage + 1 : curPage - 1;
   state.verticalPage = nextPage;
-  const targetOffset = Math.min(maxOffset, nextPage * pageW);
   mainEl.scrollTo({
-    left: -targetOffset,
+    left: -(nextPage * pageW),
     behavior: 'smooth'
   });
 }
+
+let horizSwipe = null;
+window.addEventListener('touchstart', e => {
+  if (state.vertical || state.mode !== 'read' || state.loading || !controlsPanel.hidden) {
+    horizSwipe = null;
+    return;
+  }
+  if (e.touches.length !== 1) {
+    horizSwipe = null;
+    return;
+  }
+  const t = e.touches[0];
+  const scrollY = window.scrollY;
+  const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  horizSwipe = {
+    x: t.clientX,
+    y: t.clientY,
+    time: Date.now(),
+    atTop: scrollY <= 2,
+    atBottom: scrollY >= maxScrollY - 4
+  };
+}, { passive: true });
+
+window.addEventListener('touchcancel', () => {
+  horizSwipe = null;
+});
+
+window.addEventListener('touchend', e => {
+  if (!horizSwipe || state.vertical || state.mode !== 'read' || state.loading || !controlsPanel.hidden) {
+    horizSwipe = null;
+    return;
+  }
+  const t = e.changedTouches && e.changedTouches[0];
+  const start = horizSwipe;
+  horizSwipe = null;
+  if (!t) return;
+
+  const dx = t.clientX - start.x;
+  const dy = t.clientY - start.y;
+  const dt = Date.now() - start.time;
+  if (dt > 900 || Math.abs(dy) < 70 || Math.abs(dy) <= Math.abs(dx) * 1.5) return;
+
+  if (start.atBottom && dy < 0 && state.currentEpisode?.nextUrl) {
+    openUrl(state.currentEpisode.nextUrl);
+  } else if (start.atTop && dy > 0 && state.currentEpisode?.prevUrl) {
+    openUrl(state.currentEpisode.prevUrl, { startAtEnd: true });
+  }
+}, { passive: true });
 
 window.addEventListener('resize', () => {
   if (state.vertical && state.mode === 'read') {
