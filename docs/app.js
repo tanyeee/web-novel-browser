@@ -12,6 +12,7 @@ const STORAGE = {
   bookmarks: 'wnb:bookmarks',
   history: 'wnb:history',
   shioriPrefix: 'wnb:shiori:',
+  lastSession: 'wnb:lastSession',
   fontSize: 'ebook:fontSize',
   lineHeight: 'ebook:lineHeight',
   fontFamily: 'ebook:fontFamily',
@@ -165,6 +166,40 @@ function saveShiori(workId, data) {
   });
 }
 
+function getLastSession() {
+  return loadJson(STORAGE.lastSession, null);
+}
+
+function saveLastSession() {
+  saveJson(STORAGE.lastSession, {
+    mode: state.mode,
+    workId: state.currentEpisode?.workId || state.currentWork?.workId || null,
+    workUrl: state.currentEpisode?.workUrl || state.currentWork?.workUrl || null,
+    episodeUrl: state.currentEpisode?.episodeUrl || null,
+    updatedAt: Date.now()
+  });
+}
+
+function saveCurrentReadingPosition() {
+  if (state.mode !== 'read' || !state.currentEpisode) return;
+  const workId = state.currentEpisode.workId;
+  if (state.vertical) {
+    const maxPage = Math.max(0, state.verticalMaxPage || 0);
+    const page = Math.max(0, Math.min(maxPage, state.verticalPage || 0));
+    saveShiori(workId, {
+      episodeUrl: state.currentEpisode.episodeUrl,
+      verticalPage: page,
+      verticalRatio: maxPage > 0 ? page / maxPage : 0
+    });
+  } else {
+    saveShiori(workId, {
+      episodeUrl: state.currentEpisode.episodeUrl,
+      scrollY: Math.round(window.scrollY)
+    });
+  }
+  saveLastSession();
+}
+
 function savePrefs() {
   localStorage.setItem(STORAGE.fontSize, String(state.fontSize));
   localStorage.setItem(STORAGE.lineHeight, String(state.lineHeight));
@@ -249,7 +284,7 @@ function applyTheme() {
   updateVerticalGrid();
 }
 
-function updateVerticalGrid({ jumpToEnd = false } = {}) {
+function updateVerticalGrid({ jumpToEnd = false, targetPage = null } = {}) {
   const linePx = Math.max(18, Math.round(state.fontSize * state.lineHeight));
   const vw = window.innerWidth || document.documentElement.clientWidth || 390;
   const minSideMargin = vw <= 480 ? 12 : 20;
@@ -288,6 +323,8 @@ function updateVerticalGrid({ jumpToEnd = false } = {}) {
 
   if (jumpToEnd) {
     state.verticalPage = maxPage;
+  } else if (typeof targetPage === 'number' && !Number.isNaN(targetPage)) {
+    state.verticalPage = Math.max(0, Math.min(maxPage, Math.round(targetPage)));
   } else {
     state.verticalPage = Math.max(0, Math.min(maxPage, state.verticalPage || 0));
   }
@@ -577,6 +614,7 @@ async function applyWorkData(data) {
     totalEpisodes: data.episodes.length,
     clearUpdate: true
   });
+  saveLastSession();
   await refreshCacheStats();
   window.scrollTo(0, 0);
 }
@@ -630,16 +668,20 @@ async function applyEpisodeData(data, { restoreScroll = false, fromCache = false
   }
 
   const prevShiori = getShiori(data.workId);
-  const savedScrollY = (restoreScroll && !startAtEnd && prevShiori && prevShiori.episodeUrl === data.episodeUrl)
-    ? (prevShiori.scrollY || 0)
-    : 0;
+  const sameEpisode = !!(restoreScroll && !startAtEnd && prevShiori && prevShiori.episodeUrl === data.episodeUrl);
+  const savedScrollY = sameEpisode ? (prevShiori.scrollY || 0) : 0;
+  const savedVerticalPage = (sameEpisode && typeof prevShiori.verticalPage === 'number') ? prevShiori.verticalPage : 0;
+  const savedVerticalRatio = (sameEpisode && typeof prevShiori.verticalRatio === 'number') ? prevShiori.verticalRatio : 0;
 
   saveShiori(data.workId, {
     episodeUrl: data.episodeUrl,
     episodeTitle: data.episodeTitle,
     episodeIndex: epIndex !== null ? epIndex : (data.episodeNumber ? data.episodeNumber - 1 : prevShiori?.episodeIndex ?? null),
-    scrollY: savedScrollY
+    scrollY: savedScrollY,
+    verticalPage: savedVerticalPage,
+    verticalRatio: savedVerticalRatio
   });
+  saveLastSession();
 
   recordHistory({
     workId: data.workId,
@@ -652,11 +694,15 @@ async function applyEpisodeData(data, { restoreScroll = false, fromCache = false
 
   await refreshCacheStats();
   state.loading = false;
-  state.verticalPage = 0;
+  state.verticalPage = startAtEnd ? 0 : savedVerticalPage;
   render();
 
   if (state.vertical) {
-    updateVerticalGrid({ jumpToEnd: startAtEnd });
+    updateVerticalGrid({
+      jumpToEnd: startAtEnd,
+      targetPage: startAtEnd ? null : savedVerticalPage
+    });
+    if (startAtEnd) saveCurrentReadingPosition();
     window.scrollTo(0, 0);
   } else if (startAtEnd) {
     requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -1112,8 +1158,10 @@ function renderRead(main) {
 
   document.getElementById('pagerTocBtn').onclick = ev => {
     ev.preventDefault();
+    saveCurrentReadingPosition();
     if (state.currentWork && state.currentWork.workId === ep.workId) {
       state.mode = 'toc';
+      saveLastSession();
       render();
       window.scrollTo(0, 0);
     } else {
@@ -1148,12 +1196,14 @@ function render() {
 document.querySelectorAll('#modeNav button[data-mode]').forEach(btn => {
   btn.onclick = async () => {
     const mode = btn.dataset.mode;
+    if (state.mode === 'read') saveCurrentReadingPosition();
     if (mode === 'toc' && !state.currentWork && state.currentEpisode) {
       openUrl(state.currentEpisode.workUrl, { workIdHint: state.currentEpisode.workId });
       return;
     }
     state.mode = mode;
     state.error = '';
+    saveLastSession();
     await refreshCacheStats();
     render();
     window.scrollTo(0, 0);
@@ -1273,13 +1323,24 @@ window.addEventListener('scroll', () => {
   }
   lastY = y;
 
-  if (state.mode === 'read' && state.currentEpisode) {
+  if (state.mode === 'read' && state.currentEpisode && !state.vertical) {
     clearTimeout(scrollSaveTimer);
     scrollSaveTimer = setTimeout(() => {
-      saveShiori(state.currentEpisode.workId, { scrollY: Math.round(window.scrollY) });
+      saveCurrentReadingPosition();
     }, 500);
   }
 }, { passive: true });
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    saveCurrentReadingPosition();
+    saveLastSession();
+  }
+});
+window.addEventListener('pagehide', () => {
+  saveCurrentReadingPosition();
+  saveLastSession();
+});
 
 function turnVerticalPage(direction) {
   if (state.loading) return;
@@ -1307,6 +1368,7 @@ function turnVerticalPage(direction) {
 
   const nextPage = direction === 'next' ? curPage + 1 : curPage - 1;
   state.verticalPage = nextPage;
+  saveCurrentReadingPosition();
   mainEl.scrollTo({
     left: -(nextPage * pageW),
     behavior: 'smooth'
@@ -1464,6 +1526,19 @@ if ('serviceWorker' in navigator) {
   if (window.OfflineDB) {
     window.OfflineDB.requestPersistence();
     await refreshCacheStats();
+  }
+  const session = getLastSession();
+  if (session && session.mode === 'read' && session.episodeUrl) {
+    await openUrl(session.episodeUrl, {
+      restoreScroll: true,
+      workIdHint: session.workId || null
+    });
+    if (state.mode === 'read') return;
+  } else if (session && session.mode === 'toc' && session.workUrl) {
+    await openUrl(session.workUrl, {
+      workIdHint: session.workId || null
+    });
+    if (state.mode === 'toc') return;
   }
   render();
 })();
