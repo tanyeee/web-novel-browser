@@ -299,13 +299,30 @@ function updateVerticalGrid({ jumpToEnd = false, targetPage = null } = {}) {
   const mainEl = document.getElementById('main');
   if (!mainEl) return;
 
-  const statusEl = mainEl.querySelector('.ep-status');
-  if (statusEl) {
-    statusEl.style.width = 'auto';
-    const naturalW = Math.ceil(statusEl.getBoundingClientRect().width);
-    if (naturalW > 0) {
-      statusEl.style.width = (Math.ceil((naturalW + 2) / linePx) * linePx) + 'px';
+  // Reset before measuring so font/viewport changes can also shrink blocks.
+  // Measure siblings together, starting with the innermost blocks.
+  const selector = '.ep-status, article :is(.ep-note, .ep-body, hr, h1, h2, h3, h4, h5, h6, blockquote, img, pre, table, figure, figcaption, ul, ol, li, div, p)';
+  const levels = [];
+  const depths = new Map();
+  for (const el of mainEl.querySelectorAll(selector)) {
+    if (el.hasAttribute('data-v-snap')) {
+      el.removeAttribute('data-v-snap');
+      el.style.removeProperty('--v-snap-width');
     }
+    let parent = el.parentElement;
+    while (parent !== mainEl && !depths.has(parent)) parent = parent.parentElement;
+    const depth = (depths.get(parent) ?? -1) + 1;
+    depths.set(el, depth);
+    (levels[depth] ??= []).push(el);
+  }
+  for (const elements of levels.reverse()) {
+    const widths = elements.map(el => el.getBoundingClientRect().width);
+    elements.forEach((el, i) => {
+      const width = widths[i];
+      if (!width || width % linePx === 0) return;
+      el.style.setProperty('--v-snap-width', Math.ceil(width / linePx) * linePx + 'px');
+      el.setAttribute('data-v-snap', '');
+    });
   }
 
   const endPad = mainEl.querySelector('.vertical-end-pad');
@@ -1174,6 +1191,12 @@ function renderRead(main) {
   const nextBtn = document.getElementById('nextEpBtn');
   if (nextBtn) nextBtn.onclick = ev => { ev.preventDefault(); openUrl(nextUrl, { transition: 'next' }); };
 
+  // Intrinsic image dimensions may arrive after the first layout.
+  for (const img of main.querySelectorAll('article img')) {
+    if (!img.complete) img.addEventListener('load', () => {
+      if (img.isConnected && state.vertical) updateVerticalGrid();
+    }, { once: true });
+  }
   updateVerticalGrid();
 }
 

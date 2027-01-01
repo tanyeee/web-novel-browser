@@ -634,8 +634,24 @@ body.vertical header {
   margin: 0;
   padding: 0 0 0 12px;
 }
-.vertical article {
+.vertical article,
+.vertical article .ep-body,
+.vertical article :where(hr, h1, h3, h4, h5, h6, blockquote, img, pre, table, figure, figcaption, ul, ol, li, div) {
+  margin: 0;
+  padding: 0;
   line-height: var(--v-line-px, 32px);
+}
+.vertical article img {
+  display: block;
+  object-fit: contain;
+  max-height: 100%;
+}
+.vertical main [data-v-snap] {
+  box-sizing: border-box;
+  width: var(--v-snap-width);
+}
+.vertical article {
+  font-size: var(--size, 18px);
 }
 .vertical article h2 {
   font-size: calc(var(--size, 18px) * 1.15);
@@ -644,6 +660,9 @@ body.vertical header {
   padding: 0;
 }
 .vertical article p {
+  /* WebKit otherwise widens individual lines for ruby, even with fixed leading. */
+  -webkit-line-box-contain: block;
+  padding: 0;
   line-height: var(--v-line-px, 32px);
   margin: 0;
   text-indent: 0;
@@ -653,8 +672,13 @@ body.vertical header {
   height: auto;
   margin: 0;
 }
+.vertical article ruby {
+  /* Reserve space on the right for readings at tighter line spacings. */
+  vertical-align: clamp(-.19em, calc(var(--v-line-px) / 2 - 1.08em), 0px);
+  line-height: var(--v-line-px);
+}
 .vertical article ruby rt {
-  font-size: .5em;
+  font-size: clamp(.33em, calc(var(--v-line-px) - 1.15em), .44em);
   line-height: 1;
 }
 .vertical .ep-note {
